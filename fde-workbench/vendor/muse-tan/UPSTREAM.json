@@ -1,0 +1,21 @@
+{
+  "repository": "https://github.com/nyanshiba/muse-tan",
+  "commit": "d933b691d4555c32b594f914236bef70e7cd9c0e",
+  "license": "MIT",
+  "components": [
+    "workspace/custom-connectors/custom.x_thread",
+    "workspace/custom-skills/x_post_fetch"
+  ],
+  "upstreamFilesModified": false,
+  "sha256": {
+    "LICENSE": "35bc8c8280bc1fd1763061b48c655ffaa1eccdcaf99354d2a4e798a97d1d5f01",
+    "workspace/custom-connectors/custom.x_thread/CONNECTOR.md": "841790755d5ca3d599d4b231839eff1813cd29e18bf06751d6e085ee78705a3e",
+    "workspace/custom-connectors/custom.x_thread/README.md": "124319ebaf3a6dd5ef1f1f586122125c54eca06e25f87918154ff833cd5c3ef6",
+    "workspace/custom-connectors/custom.x_thread/bin/directnet.py": "990ecae21b6c696acabd1f676208461fbb9dbd8cd46eaf87d6248808f3ba8f16",
+    "workspace/custom-connectors/custom.x_thread/bin/x_thread.py": "61b21ad1dc7ff486fa6f44095c13e4d6b4f9e52c557c30c37b9566967e22fc57",
+    "workspace/custom-connectors/custom.x_thread/bin/zone.hosts": "62d90f79a877ee5f34ead2c035413a241b44604ec80b9f422fba124f6f2698be",
+    "workspace/custom-connectors/custom.x_thread/connector.yaml": "e36222963a25adcebedaf5a6be9eb785800ab7190a2ef4d498c3182a07a7e9d3",
+    "workspace/custom-skills/x_post_fetch/SKILL.md": "19298a221e78f7169ba0ac7f20b90c028a4e876580182673f7590a412bfa12da",
+    "workspace/custom-skills/x_post_fetch/skill.yaml": "86784fe40888512dd0a873c9059ed201e0ec72379797b0c249cfca8fefea5b51"
+  }
+}

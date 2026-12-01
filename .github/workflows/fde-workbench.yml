@@ -37,6 +37,8 @@ jobs:
         run: npm ci --ignore-scripts --no-fund
       - name: Syntax and configuration
         run: npm run check
+      - name: X reader Python runtime
+        run: python --version
       - name: Windows process, queue, intake and backup behavior
         run: npm test
 
@@ -63,6 +65,8 @@ jobs:
         run: npm run check
       - name: Behavior, budget and backup tests
         run: npm test
+      - name: X reader Python runtime
+        run: python3 --version
       - name: Dependency audit
         run: npm audit --omit=dev
       - name: Isolated browser acceptance
@@ -80,6 +84,7 @@ jobs:
           node qa/verify-ui.mjs
           node qa/verify-editorial-assets.mjs
           node qa/verify-editorial.mjs
+          node qa/verify-x-reader.mjs
       - name: Save synthetic-data QA reports and screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -117,6 +122,7 @@ jobs:
           curl --fail --silent http://127.0.0.1:3210/api/health
           docker compose exec -T app node scripts/manage.mjs status
           docker compose exec -T app node scripts/manage.mjs backup
+          docker compose exec -T app python3 --version
       - name: Container logs on failure
         if: failure()
         run: docker compose logs --tail 60

@@ -10,6 +10,7 @@ import { canTranslate } from './translation.mjs';
 import { renderEditorial } from './editorial-render.mjs';
 import { Discovery } from './discovery.mjs';
 import { DailyResearch } from './daily.mjs';
+import { XReader } from './x-reader.mjs';
 
 function equal(a,b) { const x=Buffer.from(a||''),y=Buffer.from(b||'');return x.length===y.length&&timingSafeEqual(x,y); }
 function send(res,status,data) {res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));}
@@ -21,7 +22,7 @@ async function readJson(req) {
   try{const value=JSON.parse(text||'{}');if(!value||typeof value!=='object'||Array.isArray(value))throw new Error();return value;}
   catch{throw new AppError('invalid_json','提交内容格式不正确，请重新尝试。');}
 }
-export function createApp(store,worker,config,{importer=importArticle,discovery=new Discovery(store,config)}={}) {
+export function createApp(store,worker,config,{importer=importArticle,discovery=new Discovery(store,config),xReader=new XReader(store,config)}={}) {
   const daily=new DailyResearch(store,config);
   if(config.accessToken.length<32)throw new AppError('missing_access_token','请先运行 npm run init，配置至少 32 字符的登录口令。');
   const allowedHosts=new Set([new URL(config.baseUrl).host,`127.0.0.1:${config.port}`,`localhost:${config.port}`,`[::1]:${config.port}`]);
@@ -51,7 +52,7 @@ export function createApp(store,worker,config,{importer=importArticle,discovery=
         if(!bearer && (!origin||!allowedHosts.has(new URL(origin).host)||!['http:','https:'].includes(new URL(origin).protocol)))
           throw new AppError('invalid_origin','请求来源不匹配，请从本站页面操作。',403);
       }
-      if(path==='/api/health'&&method==='GET')return send(res,200,{ok:true,version:'2.3.1'});
+      if(path==='/api/health'&&method==='GET')return send(res,200,{ok:true,version:'2.4.0'});
       const assets={'/':'index.html','/index.html':'index.html','/app.js':'app.js','/style.css':'style.css',
         '/discovery.js':'discovery.js','/daily.js':'daily.js',
         '/editorial.html':'editorial.html','/editorial.js':'editorial.js','/editorial.css':'editorial.css','/editorial-assets.js':'editorial-assets.js',
@@ -87,6 +88,19 @@ export function createApp(store,worker,config,{importer=importArticle,discovery=
       if(path==='/api/research/preferences'&&method==='POST'){daily.setPreferences(await readJson(req));return send(res,200,daily.profile());}
       if(path==='/api/research/feedback'&&method==='POST'){daily.feedback(await readJson(req));return send(res,200,{ok:true});}
       if(path==='/api/discovery/catalog'&&method==='GET')return send(res,200,discovery.catalog());
+      if(path==='/api/discovery/x/read'&&method==='POST')return send(res,200,await xReader.read(await readJson(req)));
+      if(path==='/api/discovery/x/import'&&method==='POST')return send(res,200,xReader.import(await readJson(req)));
+      if(path==='/api/discovery/x/reads'&&method==='GET')return send(res,200,xReader.list());
+      const xReadMatch=/^\/api\/discovery\/x\/reads\/([a-f0-9]{64})$/.exec(path);
+      if(xReadMatch&&method==='GET')return send(res,200,xReader.get(xReadMatch[1]));
+      const xMediaMatch=/^\/api\/discovery\/x\/media\/([a-f0-9]{64})$/.exec(path);
+      if(xMediaMatch&&method==='GET'){
+        const media=store.xMedia(xMediaMatch[1]);
+        if(!media)throw new AppError('not_found','没有找到这张已下载图片，请打开对应的读取记录。',404);
+        res.writeHead(200,{'Content-Type':media.contentType,'Content-Length':media.data.length,
+          'Content-Disposition':`inline; filename="x-${xMediaMatch[1]}.${media.contentType.split('/')[1]}"`});
+        return res.end(media.data);
+      }
       if(path==='/api/discovery/hn'&&method==='GET')return send(res,200,await discovery.hn(url.searchParams));
       if(path==='/api/discovery/github'&&method==='GET')return send(res,200,await discovery.github(Object.fromEntries(url.searchParams)));
       if(path==='/api/discovery/leads'&&method==='GET')return send(res,200,discovery.leads(url.searchParams));
@@ -201,5 +215,6 @@ export function createApp(store,worker,config,{importer=importArticle,discovery=
     }
   });
   server.requestTimeout=30000;server.headersTimeout=15000;
+  server.once('close',()=>xReader.close?.());
   return server;
 }

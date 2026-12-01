@@ -1,5 +1,14 @@
 # CHECKPOINT — FDE 研究台
 
+## 2026-12-02 X 指定链接读取（2.4.0）
+
+- [READ] 沿用最新分支 `codex/fde-tencent-sources`，基线 `03c3b1c8ae952501748e1ed5eb9be9300bdf19d4`，保留腾讯信源及近期全部修复。上游固定 `nyanshiba/muse-tan@d933b691d4555c32b594f914236bef70e7cd9c0e`，仅引入 `custom.x_thread`、`x_post_fetch` 两个目录与 MIT 许可。
+- [RUN] 新增 X 按需读取、分区预览、缺失提示、可选私有图片、缓存及确认入库。Node 沿用现有网络/代理，Python 只做解析，不执行上游直连选项，不注册或覆盖全局技能。读取与入库不调用模型，不轮询 X，不覆盖已有研究卡与笔记。
+- [RUN] Linux / Node 24.22.3 / Python 3.12.14：53 项脚本语法和配置检查、181 项自动测试、既有 6 组 DOM 验收通过，依赖审计 0 漏洞。schema 5→6、独立 SQLite 备份/重启及合成 unknown 回执保留已验证。没有访问用户 Windows 数据。
+- [RUN] 当前允许网络下：普通单帖取得 1 条 18 字符；图片帖取得 343 字符及 1 张 76,222 字节 JPEG。串文只取得 1 条主帖和 1 条引用，`x.com` 页面 HTTP 403；Article 只取得 42 字符摘录，补全未通过。没有绕过拒绝、使用 X 凭据或调用真实模型。详见 [验收记录](fde-workbench/docs/VALIDATION.md#240-x-指定链接读取)。
+- [UNKNOWN] 本机 Chromium 缺少实际可执行文件，真实浏览器尚待 GitHub CI；用户 Windows、现有两条代理上的四类读取、微信公众号后台仍待本机。线上端点可用性不是单元测试结论。
+- [READ] 数据库增加 schema 6。必须在切新版前用旧代码备份，保留全部原资料、草稿、笔记、反馈与回执。后续直接使用 [Codex X 读取升级提示词](fde-workbench/docs/CODEX_X_READER_PROMPT.md)；运行入口仍为 `fde-workbench/`，版本 2.4.0。 [功能与限制](fde-workbench/docs/X_READER.md)
+
 ## 2026-11-27 腾讯 FDE 信源专项
 
 - [RUN] Windows 正式实例运行 2.3.1，功能提交 `44c7cb8`。定时采集开启，自动分析关闭，手动分析与现有代理沿用原配置，自动额度滚动 24 小时为 5 次。本轮真实模型尝试 0。

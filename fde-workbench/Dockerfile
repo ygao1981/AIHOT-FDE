@@ -1,4 +1,5 @@
 FROM node:24.22.3-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
@@ -10,6 +11,7 @@ COPY --chown=node:node public ./public
 COPY --chown=node:node config ./config
 COPY --chown=node:node prompts ./prompts
 COPY --chown=node:node scripts ./scripts
+COPY --chown=node:node vendor ./vendor
 RUN mkdir -p /app/.data && chown node:node /app/.data
 USER node
 EXPOSE 3210

@@ -3,6 +3,7 @@ import { statfsSync, readFileSync, existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { loadConfig, AppError } from '../src/config.mjs';
 import { inspectCodex } from '../src/analysis.mjs';
+import { inspectXPython } from '../src/x-reader.mjs';
 
 export function preflight(config) {
   let diskPath=config.dataDir;while(!existsSync(diskPath)&&dirname(diskPath)!==diskPath)diskPath=dirname(diskPath);
@@ -26,6 +27,10 @@ export function preflight(config) {
 }
 try{
   const config=loadConfig(),report=preflight(config);
+  if(process.argv.includes('--x')){
+    report.xReader=await inspectXPython(config);
+    if(!report.xReader.supported)report.issues.push(report.xReader.message);
+  }
   if(process.argv.includes('--codex')) {
     report.codex=await inspectCodex(config);
     if(!report.codex.supported||!report.codex.authenticated)report.issues.push('Codex 参数或账号登录尚未就绪，请按部署文档核对。');

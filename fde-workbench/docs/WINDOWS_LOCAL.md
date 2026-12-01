@@ -1,5 +1,7 @@
 # Windows 本机部署与验收
 
+> **2.4.0 当前升级**。最新开发分支为 `codex/fde-tencent-sources`，SQLite schema 6。先用旧代码备份，再按 [X 读取部署与验收提示词](CODEX_X_READER_PROMPT.md) 在副本验证。原有代理与 Codex 配置保留；本轮读取验收不调用真实模型。
+
 > **2.3.0**。先用旧版备份，再升级到 schema 4。Windows 单实例和已有代理可继续使用。在「发现线索」保存讨论与原文，定时 GitHub 跟踪和已有的定时采集共用工作台的开关。 [免费发现](DISCOVERY.md) [升级操作](OPERATIONS.md#230-线索池升级)
 
 > **2.2.1 已有用户升级**。先用运行中的旧代码备份并独立核对 SQLite 快照，再切换新版。数据库迁至 schema 3。`FDE_DAILY_LIMIT` 是自动分析的初始上限，可在「用量」页修改。手动分析、写作和翻译照常记账，账号额度由用户判断。采集范围与每日新增条数在「信源」页设置。 [运维说明](OPERATIONS.md)
@@ -31,7 +33,7 @@ npm.cmd --version
 ## 2. 安装研究台，保持模型关闭
 
 ```powershell
-git clone --branch codex/fde-editorial-workbench --single-branch https://github.com/ygao1981/AIHOT-FDE.git
+git clone --branch codex/fde-tencent-sources --single-branch https://github.com/ygao1981/AIHOT-FDE.git
 Set-Location AIHOT-FDE/fde-workbench
 npm.cmd ci --ignore-scripts
 npm.cmd run init
@@ -67,6 +69,26 @@ npm.cmd run sources:check -- --id=anthropic-engineering
 ```
 
 检查结果中的 `bodyKind=page` 表示成功读取原文，`publishedAt` 为原始发表日期。确认后重启研究台，采集与模型分析可以独立开关。
+
+### X 读取所需的 Python
+
+2.4.0 的 X 读取需要 Python 3.9+，建议使用已有的 3.10+。仅使用标准库，不装 pip 包或 Muse。先复用本机已有解释器：
+
+```powershell
+Get-Command python,python3,py -All -ErrorAction SilentlyContinue
+```
+
+用找到的实际 `python.exe` 检查 `--version` 和短程序是否能执行。Windows 应用执行别名或仅存在的启动器路径不等于可用解释器。如果默认命令不可用，在研究台 `.env` 中设置可执行文件的绝对路径：
+
+```dotenv
+FDE_X_PYTHON_BIN="C:/实际安装位置/python.exe"
+```
+
+此项不接受附加参数。缺 Python 时其他研究台功能和手动粘贴仍可用。新解释器安装完成后仍需重启研究台进程读取配置，不能把仅修改 PATH 视为运行进程已经可见。
+
+Python 进程只负责解析，X 网络请求仍走当前 Node 和现有 `FDE_SOURCE_PROXY_URL`、备用回环代理。不要把上游 `--direct-network`、DoH、`zone.hosts` 或新的 Cookie 配置写进启动器。保持 DNS、Clash、TUN 和现有系统设置。
+
+在「发现线索 → X」逐项验收普通帖、作者串文、Article 和图片，检查缺失提示、重复读取缓存与重启。图片下载不是 OCR；看不清命令时标为无法辨认。真实来源失败或未验证应如实记录。 [功能及限制](X_READER.md)
 
 ## 3. 准备官方 Codex CLI
 

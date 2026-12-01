@@ -179,7 +179,7 @@ export async function collectSource(store,source,config,{fetcher=fetchText}={}) 
 export async function importArticle(store,input,config,{fetcher=fetchText}={}) {
   let url=canonicalUrl(input.url);
   const supplied=typeof input.body==='string'&&input.body.trim();
-  if(!supplied&&isXUrl(url))throw new AppError('x_manual_only','请在「发现线索」保存帖子，或在此粘贴有权使用的正文。');
+  if(!supplied&&isXUrl(url))throw new AppError('x_manual_only','请在「发现线索 → X 搜索与阅读」读取帖子并核对后收录，或在此粘贴有权使用的正文。');
   const existing=store.findResearchArticle(url);
   if(existing){
     const article=store.getArticle(existing.id);

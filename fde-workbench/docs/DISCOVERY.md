@@ -4,12 +4,20 @@
 
 | 渠道 | 使用方式 | 来源与互动 |
 | --- | --- | --- |
-| X | 选择工程主题和作者，点「在 X 搜索」，在本人浏览器查看。复制帖子链接，可粘贴正文或摘录并关联原文 | 帖子日期与互动缺失时显示未知。 [X 高级搜索](https://help.x.com/en/using-x/x-advanced-search) |
+| X | 选择工程主题和作者，在本人浏览器打开原生搜索。选中帖子后可按需读取文字、串文或 Article，核对预览后收入研究库；仍可粘贴正文或摘录 | 图片按需下载；未取得的正文、互动与附件明确提示。 [X 高级搜索](https://help.x.com/en/using-x/x-advanced-search) |
 | Hacker News | 按主题或关键词搜索，设置开始和结束日期、最低积分、最少评论。时间按 UTC，结束日期包含当天 | 原站搜索提供积分与评论数，讨论链接和投稿原文分别保存。 [HN Search API](https://hn.algolia.com/api) |
 | GitHub | 选仓库、活动类型和天数后检查。可以保存本页线索。已启用跟踪的仓库随本机定时采集更新 | 仓库概况、Issue、PR、Release 和文档差异来自公开 REST 接口。Discussion 走只读 GraphQL，未配置凭据时可打开原生讨论区。 [REST 接口](https://docs.github.com/en/rest) [Discussion 接口](https://docs.github.com/en/graphql/guides/using-the-graphql-api-for-discussions) |
 | 工程博客与教程 | 工程博客从「信源」更新。Datawhale 教程首页可人工打开，章节变动也可在「发现线索 → GitHub」查看 | 按正文和原文日期筛选。教程、厂商自述、试点和生产部署分别核对。 [信源目录](SOURCES.md) |
 
 工程主题覆盖企业 AI 上线、系统集成、RAG、权限与数据隔离、评测与可观测性、成本与性能、故障恢复、人工审批、工业现场及客户交付。按正文、摘要或标题中可见的工程细节下调招聘和单纯推广。实操教程即使含有课程字样，也可因实现步骤、代码、评测或架构保留。规则提示用于决定先读哪篇，结论需要查看原文。
+
+## X 指定链接读取（2.4.0）
+
+X 原生搜索负责发现；新增读取器负责打开已经选中的公开 status 链接。单条、作者串文、Article 和照片的能力与缺失状态分别呈现。帖子页、引用、回复不保证完整；直接 Article 地址需要换成发布文章的帖子链接。
+
+采用 [`nyanshiba/muse-tan@d933b69`](https://github.com/nyanshiba/muse-tan/tree/d933b691d4555c32b594f914236bef70e7cd9c0e) 的 `custom.x_thread` 与配套 `x_post_fetch` 说明，保留 MIT 和版本记录。没有安装整个 Muse 或浏览器扩展，不使用 X 账号、Cookie 或付费 API。Python 解析通过现有 Node 网络层读取，沿用当前代理，不启用上游直连模式。
+
+预览与图片存入私有 SQLite 缓存；查看缓存不联网。收入研究库必须是用户明确操作，内容按原始帖子去重，长文保留在正文而非短摘录。已知缺失需要确认。读取和导入不触发模型，X 不进入定时订阅。研究卡和公众号草稿继续使用原有工作流。 [完整说明](X_READER.md) [Windows 接手提示词](CODEX_X_READER_PROMPT.md)
 
 ## 主动订阅
 
@@ -48,4 +56,4 @@ GitHub 初始跟踪 Datawhale All-in-RAG、AgentScope 和 vLLM，你可以独立
 | OpenCLI | [READ] Apache-2.0。未归档。最新正式版 v2.0.3 与最近主分支更新均为 2026-11-08（UTC+8）。 [提交](https://github.com/jackwener/OpenCLI/commit/9bc5f5ca132ec4d4e48d7ee517d4303bf159e8e8) [Release](https://github.com/jackwener/OpenCLI/releases/tag/v2.0.3) [许可证](https://github.com/jackwener/OpenCLI/blob/9bc5f5ca132ec4d4e48d7ee517d4303bf159e8e8/LICENSE) | [READ] 浏览器桥权限含 Cookie 和全站主机访问。X 搜索适配器依赖已登录会话和 X 内部搜索接口。采用按渠道展示能力与失败原因的设计。 [浏览器权限](https://github.com/jackwener/OpenCLI/blob/9bc5f5ca132ec4d4e48d7ee517d4303bf159e8e8/extension/manifest.json) [X 适配器](https://github.com/jackwener/OpenCLI/blob/9bc5f5ca132ec4d4e48d7ee517d4303bf159e8e8/clis/twitter/search.js) |
 | Agent-Reach | [READ] MIT。未归档。最新正式版 v1.6.1 为 2026-11-01，最近主分支更新为 2026-11-24（UTC+8）。 [提交](https://github.com/Panniantong/Agent-Reach/commit/8d9ecc1f5521fe7d223cde782aaa4005695e2671) [Release](https://github.com/Panniantong/Agent-Reach/releases/tag/v1.6.1) [许可证](https://github.com/Panniantong/Agent-Reach/blob/8d9ecc1f5521fe7d223cde782aaa4005695e2671/LICENSE) | [READ] 当前 X 渠道标记为实验性，通过 OpenCLI 与专用浏览器会话运行。仓库通过独立适配器核查上游工具状态。采用统一线索表示与渠道独立错误处理。 [X 渠道](https://github.com/Panniantong/Agent-Reach/blob/8d9ecc1f5521fe7d223cde782aaa4005695e2671/agent_reach/channels/twitter.py) [GitHub 渠道](https://github.com/Panniantong/Agent-Reach/blob/8d9ecc1f5521fe7d223cde782aaa4005695e2671/agent_reach/channels/github.py) |
 
-[READ] 上游许可证覆盖各自代码，平台访问以平台规则为准。X 条款对未经授权的抓取明确设限。本次采用 X 原生搜索和人工粘贴，HN 和 GitHub 使用各自公开文档中的接口。两套上游工具与浏览器扩展均未安装。 [X 服务条款](https://x.com/en/tos) [X 自动化规则](https://help.x.com/en/rules-and-policies/x-automation)
+[READ] 上游许可证覆盖各自代码，平台访问以平台规则为准。X 条款对未经授权的抓取明确设限。2026-11-25 版本采用 X 原生搜索和人工粘贴；2.4.0 的按需读取见上节。HN 和 GitHub 使用各自公开文档中的接口。OpenCLI、Agent-Reach 及其浏览器扩展均未安装。 [X 服务条款](https://x.com/en/tos) [X 自动化规则](https://help.x.com/en/rules-and-policies/x-automation)

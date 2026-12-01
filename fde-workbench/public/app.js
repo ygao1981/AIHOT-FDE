@@ -641,6 +641,7 @@ $('logout').addEventListener('click', async event => {
   try {
     await api('/api/logout', { method: 'POST', body: {} });
     state.authenticated = false; state.overview = null; state.items = []; state.currentArticle = null; state.noteDirty = false; state.drafts.clear(); state.listRequest++; state.detailRequest++;
+    resetDiscovery(); resetDaily();
     $('article-list').replaceChildren(); $('source-list').replaceChildren(); $('usage-content').replaceChildren(); $('detail-content').replaceChildren(); $('import-form').reset(); clearWorkspaceError();
     showLogin();
   } catch (error) { if (state.authenticated) toast(message(error)); }

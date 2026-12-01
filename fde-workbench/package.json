@@ -1,6 +1,6 @@
 {
   "name": "fde-workbench",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -14,6 +14,7 @@
     "doctor": "node --env-file-if-exists=.env scripts/doctor.mjs",
     "intake": "node --env-file-if-exists=.env scripts/intake.mjs",
     "sources:check": "node --env-file-if-exists=.env scripts/sources-check.mjs",
+    "x:check": "node --env-file-if-exists=.env scripts/x-check.mjs",
     "backup": "node --env-file-if-exists=.env scripts/manage.mjs backup",
     "export": "node --env-file-if-exists=.env scripts/manage.mjs export"
   },
