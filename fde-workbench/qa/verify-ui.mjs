@@ -246,7 +246,7 @@ try {
   await page.locator('#discovery-list').getByText('datawhalechina/all-in-rag',{exact:true}).waitFor();
   await page.getByRole('checkbox',{name:'定时跟踪此仓库'}).check();
   await page.getByText('已加入跟踪。定时采集当前关闭，可手动检查。',{exact:true}).waitFor();
-  await page.getByRole('button',{name:'X 原生搜索'}).click();
+  await page.getByRole('button',{name:'X 搜索与阅读'}).click();
   await page.locator('#x-author').selectOption('simonw');
   const searchLink=new URL(await page.getByRole('link',{name:'在 X 搜索'}).getAttribute('href'));
   assert.equal(searchLink.origin,'https://x.com');
