@@ -3,7 +3,7 @@ import { mkdirSync, chmodSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { AppError, MAX_AUTO_DAILY_LIMIT } from './config.mjs';
-import { researchKey } from './research-url.mjs';
+import { researchKey, tencentArticleId } from './research-url.mjs';
 
 const EDITORIAL = ['new', 'organized', 'shortlisted', 'drafting', 'published', 'archived'];
 const MODEL_WINDOW_MS = 86400000;
@@ -27,7 +27,7 @@ export class Store {
     chmodSync(this.path, 0o600);
     this.db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
     const version = this.db.prepare('PRAGMA user_version').get().user_version;
-    if (version > 5) { this.db.close(); throw new AppError('newer_database', '数据库版本高于本程序，请使用对应的新版本。'); }
+    if (version > 6) { this.db.close(); throw new AppError('newer_database', '数据库版本高于本程序，请使用对应的新版本。'); }
     if (version === 0) this.db.exec(`BEGIN IMMEDIATE;
       CREATE TABLE articles (
         id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL, source_id TEXT NOT NULL,
@@ -119,6 +119,25 @@ export class Store {
       this.db.close();
       throw new AppError('migration_failed','资料库升级未完成，请保留数据库与备份，并检查文件权限和可用空间。');
     }
+    if(version<6)try{
+      this.transaction(()=>this.db.exec(`
+        CREATE TABLE x_reads(
+          id TEXT PRIMARY KEY, post_id TEXT NOT NULL, mode TEXT NOT NULL, reader_version TEXT NOT NULL,
+          read_at TEXT NOT NULL, snapshot_json TEXT NOT NULL, raw_json TEXT NOT NULL,
+          article_id TEXT REFERENCES articles(id) ON DELETE SET NULL,
+          UNIQUE(post_id,mode,reader_version)
+        );
+        CREATE TABLE x_read_media(
+          id TEXT PRIMARY KEY, read_id TEXT NOT NULL REFERENCES x_reads(id) ON DELETE CASCADE,
+          content_type TEXT NOT NULL, data BLOB NOT NULL
+        );
+        CREATE INDEX x_reads_recent ON x_reads(read_at DESC);
+        PRAGMA user_version=6;
+      `));
+    }catch{
+      this.db.close();
+      throw new AppError('migration_failed','资料库升级未完成，请保留数据库与备份，并检查文件权限和可用空间。');
+    }
     this.catalog = catalog;
     for (const s of catalog) this.db.prepare('INSERT OR IGNORE INTO source_state(id,enabled) VALUES(?,?)').run(s.id, s.enabled ? 1 : 0);
   }
@@ -133,6 +152,48 @@ export class Store {
     if (value === null) this.db.prepare('DELETE FROM settings WHERE key=?').run(key);
     else this.db.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key, String(value));
   }
+  xRead(id) {
+    const row=this.db.prepare('SELECT snapshot_json,article_id FROM x_reads WHERE id=?').get(id);
+    return row?{...JSON.parse(row.snapshot_json),articleId:row.article_id}:null;
+  }
+  cachedXRead(postId,mode,readerVersion) {
+    const row=this.db.prepare('SELECT id FROM x_reads WHERE post_id=? AND mode=? AND reader_version=?').get(postId,mode,readerVersion);
+    return row?this.xRead(row.id):null;
+  }
+  listXReads() {
+    return this.db.prepare('SELECT id,read_at,snapshot_json,article_id FROM x_reads ORDER BY read_at DESC LIMIT 30').all().map(row=>{
+      const item=JSON.parse(row.snapshot_json);
+      return {id:row.id,url:item.url,title:item.title,readAt:row.read_at,mode:item.mode,completeness:item.completeness,articleId:row.article_id};
+    });
+  }
+  saveXRead(item,raw,images=[]) {
+    this.transaction(()=>{
+      this.db.prepare(`INSERT INTO x_reads(id,post_id,mode,reader_version,read_at,snapshot_json,raw_json)
+        VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
+        read_at=excluded.read_at,snapshot_json=excluded.snapshot_json,raw_json=excluded.raw_json`)
+        .run(item.id,item.postId,item.mode,item.readerVersion,item.readAt,JSON.stringify(item),JSON.stringify(raw));
+      const retained=new Set(item.media.filter(m=>m.state==='available').map(m=>m.id));
+      for(const {id} of this.db.prepare('SELECT id FROM x_read_media WHERE read_id=?').all(item.id))
+        if(!retained.has(id))this.db.prepare('DELETE FROM x_read_media WHERE id=?').run(id);
+      const write=this.db.prepare(`INSERT INTO x_read_media(id,read_id,content_type,data) VALUES(?,?,?,?)
+        ON CONFLICT(id) DO UPDATE SET content_type=excluded.content_type,data=excluded.data`);
+      for(const image of images)write.run(image.id,item.id,image.contentType,image.data);
+      // Keep linked research evidence; bound only disposable, unimported previews.
+      this.db.prepare(`DELETE FROM x_reads WHERE article_id IS NULL AND id IN
+        (SELECT id FROM x_reads WHERE article_id IS NULL ORDER BY read_at DESC LIMIT -1 OFFSET 200)`).run();
+    });
+    return this.xRead(item.id);
+  }
+  xReadRaw(id) {
+    const row=this.db.prepare('SELECT raw_json FROM x_reads WHERE id=?').get(id);
+    return row?JSON.parse(row.raw_json):null;
+  }
+  linkXRead(id,articleId) { this.db.prepare('UPDATE x_reads SET article_id=? WHERE id=?').run(articleId,id); }
+  xMedia(id) {
+    const row=this.db.prepare('SELECT content_type,data FROM x_read_media WHERE id=?').get(id);
+    return row?{contentType:row.content_type,data:Buffer.from(row.data)}:null;
+  }
+  xMediaBytes() { return this.db.prepare('SELECT COALESCE(SUM(length(data)),0) n FROM x_read_media').get().n; }
   automaticDailyLimit(config) {
     const saved=Number(this.setting('auto_daily_limit'));
     return Number.isInteger(saved)&&saved>=1&&saved<=MAX_AUTO_DAILY_LIMIT?saved:config.dailyLimit;
@@ -167,7 +228,16 @@ export class Store {
   findResearchArticle(url) {
     const row=this.db.prepare(`SELECT id,title FROM articles WHERE research_key=?
       ORDER BY analysis_json IS NULL,created_at LIMIT 1`).get(researchKey(url));
-    return row?{id:row.id,title:row.title}:null;
+    if(row)return {id:row.id,title:row.title};
+    const id=tencentArticleId(url);
+    if(!id)return null;
+    // Earlier versions kept the community alias and its query string in this key.
+    const alias='developer.cloud.tencent.com/article/'+id;
+    const original='cloud.tencent.com/developer/article/'+id;
+    const legacy=this.db.prepare(`SELECT id,title FROM articles
+      WHERE research_key=? OR research_key GLOB ? OR research_key GLOB ?
+      ORDER BY analysis_json IS NULL,created_at LIMIT 1`).get(alias,alias+'[?]*',original+'[?]*');
+    return legacy?{id:legacy.id,title:legacy.title}:null;
   }
   upsertArticle(a, {updateExisting = false, maxArticles = 10000} = {}) {
     const old = this.findUrl(a.url);

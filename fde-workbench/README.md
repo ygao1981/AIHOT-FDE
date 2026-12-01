@@ -10,6 +10,7 @@
 - 给资料添加收藏、方案素材和推荐反馈。可调整研究方向与权重，收藏和反馈可以撤销。
 - 从已核验的 RSS、Atom 和静态网页列表采集文章，保留原文链接和来源日期。
 - 在「发现线索」使用 X 原生搜索、Hacker News 搜索和 GitHub 仓库跟踪。开启定时采集后，工作台按设定间隔检查 HN 主题和已跟踪仓库。核对线索关联的工程原文，再决定是否收录。
+- 在 X 渠道按需读取指定公开帖、作者串文和 Article，预览缺失提示，按需下载照片，确认后收入研究库。无需 X 登录、Cookie 或付费 API；读取不调用模型。
 - 用本地规则筛除明显无关内容，支持人工补充链接与正文。
 - 从待分析资料手动安排 AI 分析。官方 API 或已登录 ChatGPT 的官方 Codex CLI 可用一次模型任务生成结构化研究结果。
 - 记录业务问题、实施方案、阶段依据、效果、经验、限制和原文引文。
@@ -25,9 +26,9 @@
 
 ## 五分钟本地启动
 
-当前版本 **2.3.1**。升级前用旧版代码备份并独立核验数据库，停掉旧服务后再切换代码。首次打开原有数据库时会增量升级到 schema 5。手动任务由你决定，自动分析的次数可在「用量」设置。 [升级说明](docs/OPERATIONS.md#231-今日研究升级) [发现与线索池](docs/DISCOVERY.md)
+当前版本 **2.4.0**。升级前用旧版代码备份并独立核验数据库，停掉旧服务后再切换代码。首次打开原有数据库时会增量升级到 schema 6。手动任务由你决定，自动分析的次数可在「用量」设置。 [升级说明](docs/OPERATIONS.md#x-指定链接读取升级) [发现与线索池](docs/DISCOVERY.md)
 
-需要 Node.js **24.22.1 或更新的 24.x**。本版在 24.22.3 验证。先从仓库根目录进入本目录：
+需要 Node.js **24.22.1 或更新的 24.x**。X 指定链接读取另需 Python **3.9+**（建议使用已有的 3.10+），仅使用标准库；其他功能可独立使用。环境与实测记录见 [VALIDATION](docs/VALIDATION.md)。先从仓库根目录进入本目录：
 
 ```bash
 cd fde-workbench
@@ -70,6 +71,7 @@ npm start
 | 系统设计与模块职责 | [ARCHITECTURE](docs/ARCHITECTURE.md) |
 | 信源选择、偏差和实际核验 | [SOURCES](docs/SOURCES.md)、[机器可读审计](config/source-audit.json) |
 | 免费发现渠道、GitHub 跟踪与线索关联 | [DISCOVERY](docs/DISCOVERY.md) |
+| X 指定链接读取、范围与本机验收 | [X_READER](docs/X_READER.md)、[Codex 升级提示词](docs/CODEX_X_READER_PROMPT.md) |
 | API / Plus CLI、用量与失败处理 | [MODEL_USAGE](docs/MODEL_USAGE.md) |
 | 本机 / VPS / 可选 Docker | [DEPLOYMENT](docs/DEPLOYMENT.md) |
 | 研究与公众号选题 | [EDITORIAL_WORKFLOW](docs/EDITORIAL_WORKFLOW.md) |

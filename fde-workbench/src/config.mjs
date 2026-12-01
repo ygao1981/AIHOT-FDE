@@ -40,6 +40,7 @@ export function loadConfig(env = process.env) {
     dataDir: resolve(ROOT, env.FDE_DATA_DIR || '.data'), accessToken: env.FDE_ACCESS_TOKEN || '',
     ...readSourceProxyConfig(env),
     githubDiscussionsToken: env.FDE_GITHUB_DISCUSSIONS_TOKEN || '',
+    xPythonBin: env.FDE_X_PYTHON_BIN || '',
     collectEnabled: env.FDE_COLLECT_ENABLED === 'true', analysisEnabled: env.FDE_ANALYSIS_ENABLED === 'true',
     autoAnalyze: env.FDE_AUTO_ANALYZE === 'true', provider,
     dailyLimit: number(env, 'FDE_DAILY_LIMIT', 5, 1, MAX_AUTO_DAILY_LIMIT),
@@ -57,6 +58,8 @@ export function loadConfig(env = process.env) {
     rawRetentionDays: number(env, 'FDE_RAW_RETENTION_DAYS', 60, 7, 3650),
     maxArticles: number(env, 'FDE_MAX_ARTICLES', 10000, 10, 100000),
   };
+  if(config.xPythonBin&&(!isAbsolute(config.xPythonBin)||/[\r\n\0]/.test(config.xPythonBin)||/\.(?:cmd|bat|ps1|py)$/i.test(config.xPythonBin)))
+    throw new AppError('invalid_config','FDE_X_PYTHON_BIN 只能填写 Python 解释器的绝对路径，不要附加命令参数。');
   if (!['low', 'medium', 'high'].includes(config.reasoning)) throw new AppError('invalid_config', '推理强度只能是 low、medium 或 high。');
   if (config.analysisEnabled && provider === 'off') throw new AppError('invalid_config', '请先明确选择模型接入方式，再开启分析。');
   if (config.analysisEnabled && provider === 'api' && !config.apiKey) throw new AppError('missing_api_key', 'API 模式缺少密钥，请在服务器 .env 中设置。');
@@ -77,6 +80,11 @@ export function readSources(path = resolve(ROOT, 'config/sources.json')) {
     if (url.protocol !== 'https:' || url.username || url.password) throw new AppError('invalid_sources', '信源需要无凭据的 HTTPS 地址。');
     if (s.kind === 'html_list' && !s.linkSelector) throw new AppError('invalid_sources', `信源 ${s.name} 缺少文章链接规则。`);
     if (s.linkPattern) new RegExp(s.linkPattern);
+    for (const ref of s.references||[]) {
+      const target=new URL(ref.url);
+      if(!ref.title||target.protocol!=='https:'||target.port||target.username||target.password)
+        throw new AppError('invalid_sources','重点原文必须是无凭据的 HTTPS 地址。');
+    }
     if (s.enabled && s.kind === 'manual') throw new AppError('invalid_sources', '人工入口不能启用自动采集。');
   }
   return list;

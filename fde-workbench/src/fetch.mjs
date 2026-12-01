@@ -55,9 +55,9 @@ function cannotReachProxy(error, proxyUrl) {
     cause.address===proxy.hostname.replace(/^\[|\]$/g,'')&&cause.port===Number(proxy.port||80);
 }
 const sourceProxyError=()=>new AppError('source_proxy_failed','无法通过已配置的采集代理连接信源，请检查本地代理是否在运行及信源规则。');
-export async function fetchText(value, {sourceProxyUrl,sourceProxyFallbackUrls=[],timeoutMs=20000,...options}={}) {
+export async function fetchText(value, {sourceProxyUrl,sourceProxyFallbackUrls=[],timeoutMs=20000,signal:externalSignal,...options}={}) {
   const proxies=[...new Set([sourceProxyUrl,...sourceProxyFallbackUrls].map(url=>readSourceProxyUrl(url)).filter(Boolean))];
-  const signal=AbortSignal.timeout(timeoutMs);
+  const signal=externalSignal?AbortSignal.any([AbortSignal.timeout(timeoutMs),externalSignal]):AbortSignal.timeout(timeoutMs);
   if(!proxies.length)return fetchRoute(value,{...options,signal});
   for(const proxy of proxies){
     try{return await fetchRoute(value,{...options,sourceProxyUrl:proxy,signal});}
@@ -65,12 +65,13 @@ export async function fetchText(value, {sourceProxyUrl,sourceProxyFallbackUrls=[
   }
   throw sourceProxyError();
 }
-async function fetchRoute(value, {allowedHosts,sourceProxyUrl,signal,maxBytes=3*1024*1024,fetchImpl=fetch,resolver=lookupAsync,followRedirects=true}) {
+async function fetchRoute(value, {allowedHosts,sourceProxyUrl,signal,maxBytes=3*1024*1024,fetchImpl=fetch,resolver=lookupAsync,followRedirects=true,binaryImage=false}) {
   const inheritedProxy=!sourceProxyUrl&&allowedHosts?.length&&
     !!(process.env.HTTPS_PROXY||process.env.HTTP_PROXY||process.env.https_proxy||process.env.http_proxy);
   let current=value, receivedResponse=false;
   try {
     for(let hop=0;hop<5;hop++) {
+      if(signal.aborted)throw new AppError('fetch_timeout','网页响应超时，请稍后手动重试。');
       const abort=new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(new AppError('fetch_timeout','网页响应超时，请稍后手动重试。')),{once:true}));
       const destination=await Promise.race([validateDestination(current,allowedHosts,resolver,{sourceProxyUrl,inheritedProxy}),abort]);
       current=destination.url;
@@ -90,13 +91,20 @@ async function fetchRoute(value, {allowedHosts,sourceProxyUrl,signal,maxBytes=3*
           catch { throw new AppError('invalid_redirect','网页跳转地址无效。'); }
           continue;
         }
-        if(!response.ok) { await response.body?.cancel();throw new AppError('source_http',`来源返回 HTTP ${response.status}，请打开原文或手动粘贴正文。`); }
+        if(!response.ok) { await response.body?.cancel();throw Object.assign(new AppError('source_http',`来源返回 HTTP ${response.status}，请打开原文或手动粘贴正文。`),{httpStatus:response.status,retryAfter:response.headers.get('retry-after')}); }
         const type=response.headers.get('content-type')||'';
-        if(type && !/text\/|xml|json/i.test(type)) {await response.body?.cancel();throw new AppError('unsupported_content','仅支持网页、文字和订阅内容，不自动下载文件或媒体。');}
+        if(binaryImage?!/^image\/(?:jpeg|png|webp)(?:;|$)/i.test(type):type && !/text\/|xml|json/i.test(type)) {await response.body?.cancel();throw new AppError('unsupported_content',binaryImage?'附件不是支持的 JPEG、PNG 或 WebP 图片。':'仅支持网页、文字和订阅内容，不自动下载文件或媒体。');}
         if(Number(response.headers.get('content-length'))>maxBytes){await response.body?.cancel();throw new AppError('page_too_large','页面过大，请手动选取与研究有关的正文。');}
         const chunks=[];let size=0;
         for await(const chunk of response.body){size+=chunk.length;if(size>maxBytes){await response.body.cancel().catch(()=>{});throw new AppError('page_too_large','页面过大，请手动选取正文。');}chunks.push(Buffer.from(chunk));}
         const bytes=Buffer.concat(chunks), charset=/charset=["']?([^;\s"']+)/i.exec(type)?.[1]||'utf-8';
+        if(binaryImage){
+          const mime=bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))?'image/png':
+            bytes.length>=3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255?'image/jpeg':
+            bytes.length>=12&&bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'?'image/webp':null;
+          if(!mime||type.split(';')[0].toLowerCase()!==mime)throw new AppError('unsupported_content','图片内容与声明的格式不一致。');
+          return {url:current,data:bytes,contentType:mime,bytes:size,status:response.status};
+        }
         let text;try{text=new TextDecoder(charset).decode(bytes);}catch{text=bytes.toString('utf8');}
         return {url:current,text,contentType:type,bytes:size,status:response.status,
           ...(sourceProxyUrl?{sourceProxyPort:Number(new URL(sourceProxyUrl).port||80)}:{})};
@@ -116,6 +124,14 @@ async function fetchRoute(value, {allowedHosts,sourceProxyUrl,signal,maxBytes=3*
     }
     throw new AppError('fetch_failed','无法读取网页，请检查网络，或粘贴正文手动收录。');
   }
+}
+// The optional X photo reader shares the same DNS, TLS and explicit proxy policy.
+export async function fetchXImage(value,options={}) {
+  const url=new URL(canonicalUrl(value));
+  if(url.origin!=='https://pbs.twimg.com'||!/^\/media\/[A-Za-z0-9_-]+(?:\.(?:jpg|jpeg|png|webp))?$/.test(url.pathname))
+    throw new AppError('invalid_x_image','图片地址不是受支持的 X 公开照片。');
+  url.searchParams.set('name','small');
+  return fetchText(url.href,{...options,allowedHosts:['pbs.twimg.com'],binaryImage:true,followRedirects:false,maxBytes:2*1024*1024});
 }
 export async function closeFetcher(){
   const dispatchers=[...sourceProxies.values()];
