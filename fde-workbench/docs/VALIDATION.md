@@ -13,9 +13,16 @@
 | 数据与私有接口 | 合成 schema 5 库升级 6，字段及 unknown 保留；在线快照含正文缓存和图片 BLOB，在独立 SQLite 连接核验。重启命中缓存，重复导入保留研究卡、私人笔记和草稿。认证、CSRF、图片私有访问均通过。没有访问用户正式数据。 |
 | 无模型消费 | 所有新增读取、预览、缓存、图片和入库测试均未登记模型尝试；已有模型队列与额度回归通过。真实 X 临时库的 attempts 均为 0。 |
 | DOM | 原有 6 组 DOM 验收通过，另有 5 项 X 界面行为测试。DOM 不等于真实浏览器布局验收。 |
-| 真实浏览器 | 当前 Linux 的 `/usr/bin/chromium` 包装脚本所指向的实际程序缺失，启动失败，未生成截图。已增加 `qa/verify-x-reader.mjs` 及 CI 运行步骤，GitHub 结果待补。 |
+| 真实浏览器 | 开发容器的 `/usr/bin/chromium` 包装脚本所指向的实际程序缺失，因此本地未启动成功。随后 GitHub runner 的真实 Chromium 完成原有回归及新增 8 组 X 流程；使用虚构上游、真实 HTTP 和 SQLite，模型尝试为 0。报告与截图见下方 CI 链接；不代表用户 Windows 或真实 X 上游验收。 |
+| Windows、Linux 与 Docker CI | 运行代码提交 `7b7e0dc25090be9bb64c7c9968a7a09c82905895` 的 5 项 GitHub 检查全部通过。Windows 与 Linux 各 181 项测试，独立工作台 Docker 及保留的旧版工程检查均通过。 |
 | 依赖审计 | `npm audit --omit=dev`：0 已知漏洞。 |
 | 既有来源回归 | `npm run sources:check -- --id=meituan-engineering`：8 条入口，样本 `https://tech.meituan.com/2026/11/26/Agent-RSI-practice-in-meituan.html` 正文 10,591 字符，原始日期 2026-11-26。仅检查此来源，未将旧 13 信源验收重复算作本轮。 |
+
+实现提交为 [`c19a640`](https://github.com/ygao1981/AIHOT-FDE/commit/c19a6402c54eef65d61f53355ef55f586d98bd76)。首轮 CI 的旧浏览器用例仍查找改名前的「X 原生搜索」按钮，因此未通过；[`7b7e0dc`](https://github.com/ygao1981/AIHOT-FDE/commit/7b7e0dc25090be9bb64c7c9968a7a09c82905895) 将用例定位更新为实际的「X 搜索与阅读」，保留原有断言并重跑通过。证据：[FDE workbench CI 46698034297](https://github.com/ygao1981/AIHOT-FDE/actions/runs/46698034297)、[旧版 CI 46698034340](https://github.com/ygao1981/AIHOT-FDE/actions/runs/46698034340)。后续验收文档提交不改变这些运行代码、测试和工作流。
+
+新增 `qa/verify-x-reader.mjs` 的 8 组真实浏览器检查覆盖正文/上文/回复/引用分区与文本转义、私有图片解码及失败附件、页面与后端缺失确认、重复读取和历史缓存、重新读取失败保留旧结果、390 像素窄屏、退出清理与接口重新认证、零外部请求及零模型尝试。1440×1000 与 390×844 视口报告均通过，测试 PNG 实际解码为 640×360。报告明确记录 `liveXValidationCompleted=false`；没有把虚构图片或串文当作真实 X 样本。报告和截图包含在该 run 的 `fde-workbench-qa` artifact，超过保留期后可用同一脚本重建。
+
+已独立打开桌面长图、390 像素长图和附件视口截图复核：表单、分区、按钮换行及私有图片显示正常，没有明显横向溢出或破图。长截图中的固定导航随截图时滚动位置出现在中段，不能据此认定全部区域无遮挡；正常附件视口中导航位于顶部。这项人工检查仍仅针对虚构上游的 CI 页面。
 
 ### 公开 X 样本（当前开发环境）
 
@@ -26,7 +33,7 @@
 | [普通单帖](https://x.com/shibanyan_1/status/2082663972772479395)（post） | 1 条、18 字符；ID 一致，无附件。 | 指定单帖读取成功；没有因此声称完整串文。 |
 | [作者串文](https://x.com/shibanyan_1/status/2082663972772479395)（thread） | 1 条主帖 18 字符、1 条引用 99 字符；主页面 HTTP 403，后续请求停止。实际 2 次网络 GET，3 次解析器 RPC（含停止通知）。 | **部分内容，完整串文未通过。** `chain_ok=true` 仍标 partial。修复首轮将访问停止误称达到请求上限的问题，并用真实同一链接复测正确。 |
 | [X Article](https://x.com/hwchase17/status/2042978500567609738)（post） | 42 字符，识别为 Article，页面补全失败，`truncated=true`。 | **仅摘录，全文未通过。** 上游历史文档中的 9,137 字符不计作本轮结果；不能据此生成完整文章摘要。 |
-| [图片附件](https://x.com/NASA/status/1546621144358391808)（post + media） | 正文 343 字符，1 张 JPEG，76,222 字节；响应 MIME 与文件签名通过。 | 已取回附件；不代表 OCR、原图分辨率或所有图片格式均已实测。 |
+| [图片附件](https://x.com/NASA/status/1546621144358391808)（post + media） | 正文 343 字符，1 张 JPEG，76,222 字节；响应 MIME、文件签名、Pillow 校验与实际打开均通过。下载文件为 666×680，来源元数据标注原图为 2799×2856。 | 已取回小图预览；没有下载该原图，不代表 OCR 或所有图片格式均已实测。 |
 
 公开样本主要验证读取机制，不作为新增 FDE 研究信源。单次成功不保证后续持续可用。网络可用性、内容完整性、解析逻辑和图片识别是不同验收项。
 
