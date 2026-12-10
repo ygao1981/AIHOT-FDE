@@ -179,10 +179,10 @@ test('X reader: schema 5 upgrade retains prior research and creates empty X stat
   // Remove only the empty new tables in a synthetic copy, yielding the actual
   // preceding schema. No production schema or migration files are modified.
   const old=new DatabaseSync(join(copyDir,'research.sqlite'));
-  old.exec('DROP TABLE x_read_media; DROP TABLE x_reads; PRAGMA user_version=5;');old.close();
+  old.exec('DROP TABLE muse_items; DROP TABLE muse_editions; DROP TABLE x_read_media; DROP TABLE x_reads; PRAGMA user_version=5;');old.close();
   const migrated=new Store(copyDir,store.catalog);
   try{
-    assert.equal(migrated.db.prepare('PRAGMA user_version').get().user_version,6);
+    assert.equal(migrated.db.prepare('PRAGMA user_version').get().user_version,7);
     assert.deepEqual(migrated.getArticle(article.id),store.getArticle(article.id));
     assert.deepEqual(migrated.db.prepare('SELECT * FROM attempts').all(),store.db.prepare('SELECT * FROM attempts').all());
     assert.equal(migrated.setting('analysis_pause'),store.setting('analysis_pause'));

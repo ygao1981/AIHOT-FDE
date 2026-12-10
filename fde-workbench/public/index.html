@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/style.css">
   <script src="/discovery.js" defer></script>
   <script src="/daily.js" defer></script>
+  <script src="/muse.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -58,6 +59,7 @@
       <a class="brand" href="#today"><span class="brand-mark" aria-hidden="true">F</span><span>FDE 研究台<small>个人研究工作台</small></span></a>
       <nav class="main-tabs" role="tablist" aria-label="工作区导航">
         <button id="tab-today" type="button" role="tab" aria-selected="true" aria-controls="view-today" data-view="today"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>今日研究</button>
+        <button id="tab-muse" type="button" role="tab" aria-selected="false" aria-controls="view-muse" tabindex="-1" data-view="muse">Muse 简报</button>
         <button id="tab-library" type="button" role="tab" aria-selected="false" aria-controls="view-library" tabindex="-1" data-view="library"><svg class="icon" aria-hidden="true"><use href="#i-library"/></svg>研究库</button>
         <button id="tab-discovery" type="button" role="tab" aria-selected="false" aria-controls="view-discovery" tabindex="-1" data-view="discovery"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>发现线索</button>
         <button id="tab-sources" type="button" role="tab" aria-selected="false" aria-controls="view-sources" tabindex="-1" data-view="sources"><svg class="icon" aria-hidden="true"><use href="#i-sources"/></svg>信源</button>
@@ -70,6 +72,18 @@
       <div id="workspace-error" class="notice error" role="alert" hidden><p id="workspace-error-text"></p><button id="retry-workspace" class="button small" type="button">重新加载</button></div>
       <div id="pause-banner" class="notice warning" hidden><div><strong>模型任务已暂停</strong><p id="pause-reason"></p></div><button id="resume-banner" type="button" class="button small">恢复处理</button></div>
 
+      <section id="view-muse" class="view" role="tabpanel" aria-labelledby="tab-muse" hidden>
+        <div class="page-heading"><div><h1>Muse 专业简报</h1><p class="page-lead">五条专业采集线，保留完整简报和原文入口。同步、阅读和搜索不调用模型。</p></div><button id="muse-sync" type="button" class="button primary">立即同步</button></div>
+        <p id="muse-state" role="status"></p><details id="muse-check-details"><summary id="muse-check-summary">查看五条采集线检查状态</summary><p class="form-hint">分类检查与文件同步是两回事。没有分类记录时，无法判断今日是否已检查或无更新。</p><div id="muse-checks" class="muse-checks"></div></details>
+        <form id="muse-filter" class="filter-bar" aria-label="筛选 Muse 简报">
+          <label>专题<select id="muse-category"><option value="">五类专题</option><option value="fde-daily">FDE</option><option value="kb-watch">知识库</option><option value="skill-watch">Skill</option><option value="mcp-watch">MCP</option><option value="fde100">FDE100</option></select></label>
+          <label>业务日期<input id="muse-date" type="date"></label>
+          <label>来源分级<select id="muse-level"><option value="">P0–P3 全部</option><option>P0</option><option>P1</option><option>P2</option><option>P3</option></select></label>
+          <label class="muse-search">全文搜索<input id="muse-q" type="search" placeholder="搜索标题、完整解读和标签"></label><button type="submit" class="button">筛选简报</button><button id="muse-reset" type="button" class="button">显示全部</button>
+        </form>
+        <p class="form-hint">P0 一手实测/社区证据 · P1 国内社区 · P2 工程博客/媒体 · P3 厂商口径。分级来自 Muse，不代表独立事实核验。</p>
+        <p id="muse-count" role="status"></p><a id="muse-export" class="button" href="/api/muse/export">下载完整简报 Markdown</a><div id="muse-results"></div>
+      </section>
       <section id="view-today" class="view" role="tabpanel" aria-labelledby="tab-today" hidden>
         <div class="page-heading">
           <div><h1>今日研究</h1><p id="daily-heading-note" class="page-lead">查看每日发现、研究进度和可用的原文证据。</p></div>

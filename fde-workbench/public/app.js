@@ -152,7 +152,7 @@ function expireSession() {
   preserveNotes(); state.authenticated = false; state.overview = null; state.listRequest++; state.detailRequest++;
   state.collection = null; state.sourceRequest++; $('collection-fields').disabled = true; renderCollectionActivity();
   resetDiscovery();
-  resetDaily();
+  resetDaily(); if(typeof resetMuse==='function')resetMuse();
   for (const id of ['detail-dialog', 'import-dialog']) if ($(id).open) $(id).close();
   syncDialogState(); showLogin('登录已过期，请重新输入访问口令。未保存的笔记暂留在当前页面，请不要关闭页面。');
 }
@@ -183,7 +183,7 @@ function renderOverview() {
   $('collection-notice').firstElementChild.textContent = `${collectionMode}${modelMode}`;
 }
 async function switchView(view, updateHash = true) {
-  const views = ['today', 'library', 'discovery', 'sources', 'usage'];
+  const views = ['today', 'muse', 'library', 'discovery', 'sources', 'usage'];
   const current = views.includes(view) ? view : 'today';
   state.view = current;
   if (updateHash && location.hash !== `#${current}`) history.replaceState(null, '', `#${current}`);
@@ -197,6 +197,7 @@ async function switchView(view, updateHash = true) {
     if (current === 'library') await loadArticles();
     else if (current === 'discovery') await openDiscovery();
     else if (current === 'today') await loadDaily();
+    else if (current === 'muse') await loadMuse();
     else if (current === 'sources') await loadSources();
     else { renderUsage(); await loadOverview(); }
   } catch (error) { if (state.authenticated) showWorkspaceError(error); }
@@ -248,6 +249,7 @@ function articleCard(article) {
   const main = node('div', {}, meta,
     node('button', { type: 'button', class: 'article-title', onClick: () => openDetail(article.id) }, text(a?.title, text(article.title, '未命名资料'))),
     node('p', { class: 'article-summary', text: short(a?.summary || article.bodyExcerpt) || '正文尚未完整收录。打开原文阅读，或补充正文后再分析。' }));
+  if(article.muse?.length) meta.append(badge('Muse','outline'),...museBadges(article.muse));
   if (a?.problem) main.append(node('p', { class: 'article-focus' }, node('b', { text: '业务问题' }), node('span', { text: short(a.problem, 150) })));
   const side = node('div', { class: 'article-side' }, statusBadge(article.status), badge(EDITORIAL[article.editorialStatus] || '待整理', article.editorialStatus === 'new' ? 'outline' : 'editorial'), article.personalNotes ? node('span', { class: 'note-indicator', text: '已有个人笔记' }) : null);
   const buttons = node('div', { class: 'article-actions' }, action(a ? '查看研究' : '查看资料', () => openDetail(article.id), { class: 'small', icon: 'arrow' }));
@@ -421,9 +423,10 @@ function renderDetail() {
   notes.value = draft;
   content.push(section('个人笔记', [node('label', { for: 'personal-notes', class: 'sr-only', text: '个人笔记内容' }), notes,
     node('div', { class: 'notes-actions' }, node('span', { id: 'notes-state', class: 'notes-state', role: 'status', text: state.noteDirty ? '草稿尚未保存' : savedNotes ? '已保存' : '最多 10000 个字符' }), node('button', { id: 'save-notes', type: 'button', class: 'button small primary', disabled: !state.noteDirty, onClick: saveNotes }, '保存笔记'))]));
+  if(article.muse?.length)content.push(museArticleSections(article.muse));
   const body = text(article.body, text(article.bodyExcerpt));
   if (article.canTranslate) content.push(translationPanel(article));
-  content.push(node('details', { class: 'body-details' }, node('summary', { text: '查看已收录正文' }), body ? node('pre', { text: body }) : node('p', { class: 'form-hint', text: '尚未收录正文，请阅读原文或补充正文。' })));
+  content.push(node('details', { class: 'body-details' }, node('summary', { text: article.bodyKind === 'muse_commentary' ? '查看 Muse 提供的摘要（非原站全文）' : '查看已收录正文' }), body ? node('pre', { text: body }) : node('p', { class: 'form-hint', text: '尚未收录正文，请阅读原文或补充正文。' })));
   $('detail-content').replaceChildren(...content);
 }
 async function updateEditorial(control, article = state.currentArticle, value = control.value) {
@@ -641,7 +644,7 @@ $('logout').addEventListener('click', async event => {
   try {
     await api('/api/logout', { method: 'POST', body: {} });
     state.authenticated = false; state.overview = null; state.items = []; state.currentArticle = null; state.noteDirty = false; state.drafts.clear(); state.listRequest++; state.detailRequest++;
-    resetDiscovery(); resetDaily();
+    resetDiscovery(); resetDaily(); if(typeof resetMuse==='function')resetMuse();
     $('article-list').replaceChildren(); $('source-list').replaceChildren(); $('usage-content').replaceChildren(); $('detail-content').replaceChildren(); $('import-form').reset(); clearWorkspaceError();
     showLogin();
   } catch (error) { if (state.authenticated) toast(message(error)); }

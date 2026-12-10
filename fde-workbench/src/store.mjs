@@ -5,6 +5,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { AppError, MAX_AUTO_DAILY_LIMIT } from './config.mjs';
 import { researchKey, tencentArticleId } from './research-url.mjs';
 
+import { museKey, museUrl } from './muse.mjs';
+
 const EDITORIAL = ['new', 'organized', 'shortlisted', 'drafting', 'published', 'archived'];
 const MODEL_WINDOW_MS = 86400000;
 const windowStart = now => new Date(now - MODEL_WINDOW_MS).toISOString();
@@ -27,7 +29,7 @@ export class Store {
     chmodSync(this.path, 0o600);
     this.db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
     const version = this.db.prepare('PRAGMA user_version').get().user_version;
-    if (version > 6) { this.db.close(); throw new AppError('newer_database', '数据库版本高于本程序，请使用对应的新版本。'); }
+    if (version > 7) { this.db.close(); throw new AppError('newer_database', '数据库版本高于本程序，请使用对应的新版本。'); }
     if (version === 0) this.db.exec(`BEGIN IMMEDIATE;
       CREATE TABLE articles (
         id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL, source_id TEXT NOT NULL,
@@ -138,9 +140,42 @@ export class Store {
       this.db.close();
       throw new AppError('migration_failed','资料库升级未完成，请保留数据库与备份，并检查文件权限和可用空间。');
     }
+    if(version<7)try{
+      this.transaction(()=>this.db.exec(`
+        CREATE TABLE muse_editions(id TEXT PRIMARY KEY,category TEXT NOT NULL,business_date TEXT NOT NULL,
+          content_hash TEXT NOT NULL,source_commit TEXT NOT NULL,snapshot_json TEXT NOT NULL,imported_at TEXT NOT NULL);
+        CREATE TABLE muse_items(edition_id TEXT NOT NULL REFERENCES muse_editions(id),ordinal INTEGER NOT NULL,
+          article_id TEXT REFERENCES articles(id) ON DELETE SET NULL,url_key TEXT NOT NULL,title TEXT NOT NULL,
+          body TEXT NOT NULL,source_level TEXT NOT NULL,tags_json TEXT NOT NULL,PRIMARY KEY(edition_id,ordinal));
+        CREATE INDEX muse_items_url ON muse_items(url_key);
+        CREATE INDEX muse_items_article ON muse_items(article_id);
+        PRAGMA user_version=7;
+      `));
+    }catch{this.db.close();throw new AppError('migration_failed','Muse 资料库升级未完成，请保留旧版备份并检查空间和文件权限。');}
     this.catalog = catalog;
     for (const s of catalog) this.db.prepare('INSERT OR IGNORE INTO source_state(id,enabled) VALUES(?,?)').run(s.id, s.enabled ? 1 : 0);
   }
+  importMuseEdition(d,hash,commit,maxArticles=10000) {
+    return this.transaction(()=>{
+      const old=this.db.prepare('SELECT content_hash FROM muse_editions WHERE id=?').get(d.id);
+      if(old){if(old.content_hash!==hash)throw new AppError('muse_conflict','同一期次内容已改变，原记录保留，请人工核对。');this.db.prepare('UPDATE muse_editions SET source_commit=? WHERE id=?').run(commit,d.id);return {added:0,reused:d.items.length};}
+      const existing=new Map(this.db.prepare('SELECT id,url FROM articles ORDER BY analysis_json IS NULL,created_at').all().map(r=>[museKey(r.url),r.id]).reverse());
+      this.db.prepare('INSERT INTO muse_editions VALUES(?,?,?,?,?,?,?)').run(d.id,d.category,d.date,hash,commit,JSON.stringify(d),nowIso());
+      let added=0,reused=0;
+      for(const [i,item] of d.items.entries()){
+        const key=museKey(item.url);let articleId=existing.get(key);
+        if(!articleId){
+          const r=this.upsertArticle({url:museUrl(item.url),title:item.title,body:item.body,sourceId:'manual',sourceName:'Muse 专业简报',bodyKind:d.category==='fde100'?'muse_provided_fulltext':'muse_commentary',backfill:true,status:item.body.length>=180?'candidate':'needs_body'},{maxArticles});
+          articleId=r.article.id;added+=r.created?1:0;reused+=r.created?0:1;existing.set(key,articleId);
+        }else reused++;
+        this.db.prepare('INSERT INTO muse_items VALUES(?,?,?,?,?,?,?,?)').run(d.id,i,articleId,key,item.title,item.body,item.source_level,JSON.stringify(item.tags));
+      }
+      return {added,reused};
+    });
+  }
+  articleMuse(id,withBody=true) {return this.db.prepare(`SELECT m.edition_id,${withBody?'m.body':"'' AS body"},m.source_level,m.tags_json,e.category,e.business_date FROM muse_items m JOIN muse_editions e ON e.id=m.edition_id WHERE m.article_id=? ORDER BY e.business_date DESC`).all(id).map(r=>({...r,tags:JSON.parse(r.tags_json)}));}
+  needsMuseOriginal(id) {return !!this.db.prepare(`SELECT 1 FROM articles WHERE id=? AND body_kind='muse_commentary' AND analysis_json IS NULL AND NOT EXISTS(SELECT 1 FROM attempts WHERE article_id=articles.id)`).get(id);}
+  museEditions() {return this.db.prepare('SELECT * FROM muse_editions ORDER BY business_date DESC,category').all().map(r=>({...JSON.parse(r.snapshot_json),importedAt:r.imported_at,articleIds:this.db.prepare('SELECT article_id FROM muse_items WHERE edition_id=? ORDER BY ordinal').all(r.id).map(i=>i.article_id)}));}
   close() { this.db.close(); }
   transaction(fn) {
     this.db.exec('BEGIN IMMEDIATE');
@@ -223,14 +258,14 @@ export class Store {
       this.setSetting('collection_daily_limit',dailyLimit);
     });
   }
-  getArticle(id) { return present(this.db.prepare('SELECT * FROM articles WHERE id=?').get(id), true); }
+  getArticle(id) { const a=present(this.db.prepare('SELECT * FROM articles WHERE id=?').get(id),true);return a?{...a,muse:this.articleMuse(id)}:null; }
   findUrl(url) { return present(this.db.prepare('SELECT * FROM articles WHERE url=?').get(url), true); }
   findResearchArticle(url) {
     const row=this.db.prepare(`SELECT id,title FROM articles WHERE research_key=?
       ORDER BY analysis_json IS NULL,created_at LIMIT 1`).get(researchKey(url));
     if(row)return {id:row.id,title:row.title};
     const id=tencentArticleId(url);
-    if(!id)return null;
+    if(!id)return this.db.prepare('SELECT a.id,a.title FROM muse_items m JOIN articles a ON a.id=m.article_id WHERE m.url_key=? LIMIT 1').get(museKey(url))||null;
     // Earlier versions kept the community alias and its query string in this key.
     const alias='developer.cloud.tencent.com/article/'+id;
     const original='cloud.tencent.com/developer/article/'+id;
@@ -239,10 +274,16 @@ export class Store {
       ORDER BY analysis_json IS NULL,created_at LIMIT 1`).get(alias,alias+'[?]*',original+'[?]*');
     return legacy?{id:legacy.id,title:legacy.title}:null;
   }
-  upsertArticle(a, {updateExisting = false, maxArticles = 10000} = {}) {
-    const old = this.findUrl(a.url);
+  upsertArticle(a, {updateExisting = false, enrichMuseOriginal = false, maxArticles = 10000} = {}) {
+    const linked=this.db.prepare('SELECT article_id FROM muse_items WHERE url_key=? AND article_id IS NOT NULL LIMIT 1').get(museKey(a.url));
+    const old = this.findUrl(a.url)||(linked?this.getArticle(linked.article_id):null);
     const body = String(a.body || '').slice(0, 120000), bodyHash = hashBody(body), timestamp = nowIso();
     if (old) {
+      if(enrichMuseOriginal&&a.bodyKind==='page'&&body.length>=180&&this.needsMuseOriginal(old.id)){
+        this.db.prepare('UPDATE articles SET body=?,body_hash=?,body_kind=?,status=?,published_at=COALESCE(?,published_at),updated_at=? WHERE id=?')
+          .run(body,bodyHash,'page',a.status||'candidate',a.publishedAt||null,timestamp,old.id);
+        return {article:this.getArticle(old.id),created:false};
+      }
       if (updateExisting && body && bodyHash !== old.bodyHash) {
         this.db.prepare(`UPDATE articles SET body=?,body_hash=?,body_kind=?,title=?,status=?,backfill=?,analysis_json=NULL,
           analysis_key=NULL,queue_nonce=NULL,queue_origin=NULL,last_error=NULL,updated_at=? WHERE id=?`).run(body, bodyHash, a.bodyKind || 'manual', a.title || old.title, a.status || 'candidate',
@@ -315,12 +356,12 @@ export class Store {
   }
   listArticles({q='',status='',editorialStatus='',limit=50,offset=0} = {}) {
     const where = ['1=1'], args = [];
-    if (q) { where.push("(title LIKE ? ESCAPE '\\' OR personal_notes LIKE ? ESCAPE '\\' OR analysis_json LIKE ? ESCAPE '\\')"); const pattern=`%${String(q).slice(0,200).replace(/[\\%_]/g,'\\$&')}%`; args.push(pattern,pattern,pattern); }
+    if (q) { where.push("(title LIKE ? ESCAPE '\\' OR personal_notes LIKE ? ESCAPE '\\' OR analysis_json LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM muse_items mi WHERE mi.article_id=articles.id AND (mi.title LIKE ? OR mi.body LIKE ? ESCAPE '\\')))"); const pattern=`%${String(q).slice(0,200).replace(/[\\%_]/g,'\\$&')}%`; args.push(pattern,pattern,pattern,pattern,pattern,pattern); }
     if (status) { where.push('status=?'); args.push(status); }
     if (editorialStatus) { where.push('editorial_status=?'); args.push(editorialStatus); }
     const filter=where.join(' AND ');
     return {total:this.db.prepare(`SELECT count(*) n FROM articles WHERE ${filter}`).get(...args).n,
-      items:this.db.prepare(`SELECT * FROM articles WHERE ${filter} ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`).all(...args, Math.max(1,Math.min(100,Number(limit)||50)), Math.max(0,Number(offset)||0)).map(r=>present(r))};
+      items:this.db.prepare(`SELECT * FROM articles WHERE ${filter} ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`).all(...args, Math.max(1,Math.min(100,Number(limit)||50)), Math.max(0,Number(offset)||0)).map(r=>({...present(r),muse:this.articleMuse(r.id,false)}))};
   }
   editArticle(id, patch) {
     if (!this.getArticle(id)) throw new AppError('not_found','没有找到这篇资料。',404);
@@ -571,6 +612,7 @@ export class Store {
   retention(days) {
     // Never delete analyzed material, personal notes, shortlisted topics or receipt history.
     return this.db.prepare(`DELETE FROM articles WHERE status IN ('skipped','candidate','needs_body') AND editorial_status='new' AND personal_notes='' AND analysis_json IS NULL AND created_at<?
+      AND NOT EXISTS(SELECT 1 FROM muse_items WHERE article_id=articles.id)
       AND NOT EXISTS(SELECT 1 FROM attempts WHERE attempts.article_id=articles.id)
       AND NOT EXISTS(SELECT 1 FROM research_feedback WHERE target_key=articles.research_key)`).run(new Date(Date.now()-days*86400000).toISOString()).changes;
   }

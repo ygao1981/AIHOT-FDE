@@ -148,7 +148,8 @@ export async function collectSource(store,source,config,{fetcher=fetchText}={}) 
     const limits=store.collectionLimits();
     if(limits.addedToday>=limits.dailyLimit)break;
     if(e.publishedAt&&!inCollectionRange(e.publishedAt,limits))continue;
-    if(store.findResearchArticle(e.url))continue;
+    const existingMuse=store.findResearchArticle(e.url);
+    if(existingMuse&&!store.needsMuseOriginal(existingMuse.id))continue;
     let article={...e},bodyKind='page';
     try{
       const page=await fetcher(e.url,detailOptions);
@@ -171,7 +172,7 @@ export async function collectSource(store,source,config,{fetcher=fetchText}={}) 
     }
     const state=admitted==='candidate'?'candidate':admitted==='needs_body'?'needs_body':'skipped';
     const result=store.upsertArticle({...article,url:e.url,sourceId:source.id,sourceName:source.name,language:source.language||'unknown',bodyKind,
-      backfill:first||old,priority:researchPriority(article)===0?1:source.priority||3,status:state},{maxArticles:config.maxArticles});
+      backfill:first||old,priority:researchPriority(article)===0?1:source.priority||3,status:state},{enrichMuseOriginal:true,maxArticles:config.maxArticles});
     if(result.created){added++;if(bodyKind==='missing')failed++;}
   }
   return {added,failed,found:entries.length};
@@ -183,7 +184,7 @@ export async function importArticle(store,input,config,{fetcher=fetchText}={}) {
   const existing=store.findResearchArticle(url);
   if(existing){
     const article=store.getArticle(existing.id);
-    if(!supplied)return {article,created:false};
+    if(!supplied&&!store.needsMuseOriginal(article.id))return {article,created:false};
     url=article.url;
   }
   const key=researchKey(url);
@@ -203,5 +204,5 @@ export async function importArticle(store,input,config,{fetcher=fetchText}={}) {
   const admitted=precheck(prepareArticle(article,config.maxInputChars));
   // A manually saved reference remains readable even if it is not eligible for model analysis.
   const status=admitted==='needs_body'?'needs_body':admitted==='candidate'?'candidate':'skipped';
-  return store.upsertArticle({...article,bodyKind:supplied?'manual':'page',status,backfill:true},{updateExisting:!!supplied,maxArticles:config.maxArticles});
+  return store.upsertArticle({...article,bodyKind:supplied?'manual':'page',status,backfill:true},{updateExisting:!!supplied,enrichMuseOriginal:!supplied,maxArticles:config.maxArticles});
 }

@@ -4,7 +4,9 @@
 
 **当前推荐入口是 [`fde-workbench/`](fde-workbench/)，运行于 Node.js + SQLite。** 不需要新装 PostgreSQL，也不需要接入已有 MariaDB。官方 API 和 ChatGPT 登录的官方 Codex CLI 显式二选一；默认采集和模型都关闭。
 
-当前个人版为 **2.1.0**：补齐任务入队通知、串行连续消费、Windows CLI 进程适配和外部脚本收录。借鉴 T3 Code 的少量设计，不引入整套 T3；[判断与源码依据](fde-workbench/docs/T3_DESIGN_REVIEW.md)。优先按 [Windows 本机指南](fde-workbench/docs/WINDOWS_LOCAL.md) 试运行。
+当前个人版为 **2.5.0**：补齐任务入队通知、串行连续消费、Windows CLI 进程适配和外部脚本收录。借鉴 T3 Code 的少量设计，不引入整套 T3；[判断与源码依据](fde-workbench/docs/T3_DESIGN_REVIEW.md)。优先按 [Windows 本机指南](fde-workbench/docs/WINDOWS_LOCAL.md) 试运行。
+
+本轮新增 Muse 专业简报接收，使用现有本机 GitHub 认证读取私有投递，不重复开发采集器。[接收契约与升级说明](fde-workbench/docs/MUSE_INTEGRATION.md)。
 
 ## 从这里开始
 
@@ -22,7 +24,7 @@
 
 ## 新入口快速启动
 
-检出 `codex/fde-workbench-v2` 分支，准备 Node.js 24.22.1 或更新的 24.x，然后从仓库根目录执行：
+Muse 接收端检出 `codex/fde-muse-receiver` 分支，准备 Node.js 24.22.1 或更新的 24.x，然后从仓库根目录执行：
 
 ```bash
 cd fde-workbench

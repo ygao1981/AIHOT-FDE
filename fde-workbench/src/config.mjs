@@ -41,6 +41,7 @@ export function loadConfig(env = process.env) {
     ...readSourceProxyConfig(env),
     githubDiscussionsToken: env.FDE_GITHUB_DISCUSSIONS_TOKEN || '',
     xPythonBin: env.FDE_X_PYTHON_BIN || '',
+    museRepo: env.FDE_MUSE_REPO || '', museGhBin: env.FDE_MUSE_GH_BIN || '',
     collectEnabled: env.FDE_COLLECT_ENABLED === 'true', analysisEnabled: env.FDE_ANALYSIS_ENABLED === 'true',
     autoAnalyze: env.FDE_AUTO_ANALYZE === 'true', provider,
     dailyLimit: number(env, 'FDE_DAILY_LIMIT', 5, 1, MAX_AUTO_DAILY_LIMIT),
@@ -58,6 +59,8 @@ export function loadConfig(env = process.env) {
     rawRetentionDays: number(env, 'FDE_RAW_RETENTION_DAYS', 60, 7, 3650),
     maxArticles: number(env, 'FDE_MAX_ARTICLES', 10000, 10, 100000),
   };
+  if(config.museRepo&&!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(config.museRepo))throw new AppError('invalid_config','Muse 仓库需填写 owner/repository。');
+  if(config.museGhBin&&(!isAbsolute(config.museGhBin)||/[\r\n\0]/.test(config.museGhBin)))throw new AppError('invalid_config','请填写 GitHub CLI 的真实绝对路径。');
   if(config.xPythonBin&&(!isAbsolute(config.xPythonBin)||/[\r\n\0]/.test(config.xPythonBin)||/\.(?:cmd|bat|ps1|py)$/i.test(config.xPythonBin)))
     throw new AppError('invalid_config','FDE_X_PYTHON_BIN 只能填写 Python 解释器的绝对路径，不要附加命令参数。');
   if (!['low', 'medium', 'high'].includes(config.reasoning)) throw new AppError('invalid_config', '推理强度只能是 low、medium 或 high。');
