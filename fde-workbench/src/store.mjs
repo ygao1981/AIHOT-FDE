@@ -356,7 +356,7 @@ export class Store {
   }
   listArticles({q='',status='',editorialStatus='',limit=50,offset=0} = {}) {
     const where = ['1=1'], args = [];
-    if (q) { where.push("(title LIKE ? ESCAPE '\\' OR personal_notes LIKE ? ESCAPE '\\' OR analysis_json LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM muse_items mi WHERE mi.article_id=articles.id AND (mi.title LIKE ? OR mi.body LIKE ? ESCAPE '\\')))"); const pattern=`%${String(q).slice(0,200).replace(/[\\%_]/g,'\\$&')}%`; args.push(pattern,pattern,pattern,pattern,pattern,pattern); }
+    if (q) { where.push("(title LIKE ? ESCAPE '\\' OR personal_notes LIKE ? ESCAPE '\\' OR analysis_json LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM muse_items mi WHERE mi.article_id=articles.id AND (mi.title LIKE ? ESCAPE '\\' OR mi.body LIKE ? ESCAPE '\\')))"); const pattern=`%${String(q).slice(0,200).replace(/[\\%_]/g,'\\$&')}%`; args.push(pattern,pattern,pattern,pattern,pattern,pattern); }
     if (status) { where.push('status=?'); args.push(status); }
     if (editorialStatus) { where.push('editorial_status=?'); args.push(editorialStatus); }
     const filter=where.join(' AND ');

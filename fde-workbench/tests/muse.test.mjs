@@ -28,7 +28,7 @@ test('Muse immutable editions link URL aliases to old research without changing 
   const c=setup(),s=c.store;try{
     const old=s.upsertArticle({url:'https://example.org/engineering/?b=2&a=1',title:'Original title',body:'Original body',status:'analyzed'}).article;
     s.db.prepare("UPDATE articles SET personal_notes='private fixture',analysis_json=? WHERE id=?").run(JSON.stringify({summary:'existing research'}),old.id);
-    const before=s.db.prepare('SELECT * FROM articles WHERE id=?').get(old.id),d=edition();
+    const before=s.db.prepare('SELECT * FROM articles WHERE id=?').get(old.id),d=edition();d.items[0].title+=' 81%_literal';
     assert.deepEqual(s.importMuseEdition(d,museDigest(d),'a'.repeat(40)),{added:0,reused:1});
     assert.deepEqual(s.db.prepare('SELECT * FROM articles WHERE id=?').get(old.id),before);
     assert.equal(s.importMuseEdition(d,museDigest(d),'b'.repeat(40)).reused,1);
@@ -36,6 +36,7 @@ test('Muse immutable editions link URL aliases to old research without changing 
     assert.equal(s.db.prepare('SELECT count(*) n FROM muse_items').get().n,1);
     assert.equal(s.listArticles({q:'全文末尾独有词'}).items[0].id,old.id);
     assert.equal(s.listArticles({q:'Synthetic engineering evidence'}).items[0].id,old.id);
+    assert.equal(s.listArticles({q:'81%_literal'}).items[0].id,old.id);
     const again=s.upsertArticle({url:'https://example.org/engineering?a=1&b=2',title:'Collected alias'});assert.equal(again.created,false);assert.equal(again.article.id,old.id);
     assert.equal(s.db.prepare('SELECT count(*) n FROM attempts').get().n,0);
   }finally{c.close();}
