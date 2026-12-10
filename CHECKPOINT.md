@@ -9,6 +9,8 @@
 - [READ] 当前真实期次只有 FDE 和知识库；Skill/MCP/FDE100 暂无期次，五线检查记录均未知。不能把清单 generated_at 当作各线今日检查完成。没有运行 Muse 采集脚本或接入会议/个人事务。
 - [READ] [接口与运维](fde-workbench/docs/MUSE_INTEGRATION.md)、[验收](fde-workbench/docs/VALIDATION.md#250-muse-接收端)。正式实例部署和最终交付提交在本机记录中补充。
 
+- [RUN] 正式 2.5.0/schema 7 已启动并经原桌面入口正常重启；功能提交 `b547516`。正式 48 条/8 期及手动同步幂等通过，原 74 篇文章、10 回执（2 unknown）、稿件及 X 资料字段不变，真实模型新增 0。最终快照共 134 篇（自主采集新增 12）。详细 Windows 证据在本机私有目录，GitHub 仅记录契约与计数。
+
 ## 2026-12-02 X 指定链接读取（2.4.0）
 
 - [READ] 沿用最新分支 `codex/fde-tencent-sources`，基线 `03c3b1c8ae952501748e1ed5eb9be9300bdf19d4`，保留腾讯信源及近期全部修复。上游固定 `nyanshiba/muse-tan@d933b691d4555c32b594f914236bef70e7cd9c0e`，仅引入 `custom.x_thread`、`x_post_fetch` 两个目录与 MIT 许可。
