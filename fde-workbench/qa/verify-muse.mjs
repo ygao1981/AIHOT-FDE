@@ -45,6 +45,7 @@ try{
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:join(out,'mobile.png')});
   report.checks.push('manual sync idempotency, desktop and 390px layout');
   await page.locator('#logout').click();await page.locator('#login-screen').waitFor({state:'visible'});assert.equal(await page.locator('#muse-results').textContent(),'');
+  assert.equal(await page.locator('#muse-q').inputValue(),'');assert.equal(await page.locator('#muse-export').getAttribute('href'),'/api/muse/export');
   assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);assert.equal(store.db.prepare('SELECT count(*) n FROM attempts').get().n,0);
   report.checks.push('logout privacy and zero external browser/model requests');report.status='passed';
 }catch(error){report.error=String(error.stack||error);report.status='failed';process.exitCode=1;console.error(report.error);}

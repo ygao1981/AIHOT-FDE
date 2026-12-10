@@ -1,7 +1,7 @@
 'use strict';
 const museUI={request:0,timer:null};
 const museLabels={'fde-daily':'FDE','kb-watch':'知识库','skill-watch':'Skill','mcp-watch':'MCP',fde100:'FDE100'};
-function resetMuse(){museUI.request++;clearTimeout(museUI.timer);$('muse-results').replaceChildren();$('muse-checks').replaceChildren();$('muse-state').textContent='';$('muse-count').textContent='';}
+function resetMuse(){museUI.request++;clearTimeout(museUI.timer);$('muse-results').replaceChildren();$('muse-checks').replaceChildren();$('muse-state').textContent='';$('muse-count').textContent='';$('muse-filter').reset();$('muse-export').href='/api/muse/export';$('muse-check-details').open=false;$('muse-check-summary').textContent='查看五条采集线检查状态';}
 function museBadges(rows){return [...new Set(rows.flatMap(r=>[museLabels[r.category],r.source_level]))].filter(Boolean).map(s=>badge(s,'outline'));}
 function museLink(label,url){
   try{const u=new URL(url);if(['https:','http:'].includes(u.protocol)&&!u.username&&!u.password)return node('a',{text:label,href:u.href,target:'_blank',rel:'noopener noreferrer'});}catch{}
