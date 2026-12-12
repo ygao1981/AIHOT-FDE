@@ -9,6 +9,7 @@ const countLabels={newLeads:'新发现线索',published:'当日发布资料',old
 const subscriptionLabels={ok:'检查完成',progress:'还有分页待检查',failed:'本次检查失败',limited:'上游接口限流',saturated:'当前时间段结果过多'};
 
 function resetDaily(){
+  $('daily-muse')?.remove();
   dailyUI.request++;
   Object.assign(dailyUI,{day:'',profile:null,subscriptions:null});
   $('daily-filter').value='';
@@ -30,6 +31,15 @@ async function loadDaily(day=dailyUI.day){
     const report=await api('/api/daily?'+params);
     if(!state.authenticated||request!==dailyUI.request)return;
     dailyUI.day=report.day;
+    $('daily-muse')?.remove();
+    const briefs=node('div',{id:'daily-muse',class:'discovery-actions'},...report.muse.map(row=>action('Muse · '+museLabels[row.category]+' '+row.n+' 条',()=>{
+      $('muse-filter').reset();
+      $('muse-date').value=report.day;
+      $('muse-category').value=row.category;
+      $('muse-check-details').open=true;
+      $('tab-muse').click();
+    })));
+    $('daily-heading-note').after(briefs);
     $('daily-day').value=report.day;
     $('daily-day').max=report.today;
     $('daily-today').disabled=report.day===report.today;

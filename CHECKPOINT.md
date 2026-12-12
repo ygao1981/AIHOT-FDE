@@ -1,5 +1,20 @@
 # CHECKPOINT — FDE 研究台
 
+## 2026-12-12 Muse 五线检查与条目归并
+
+今日研究新增按业务日期打开 Muse 专题的入口。五线独立显示新增数、检查时间与投递状态，支持按业务日回看。条目可选稳定 ID，未提供时继续用规范化 URL。版本 2.5.0，schema 7 无变更。离线期间未收到的历史检查记录需从上游历史快照补录，不能根据文件日期推断。验收结果见 fde-workbench/docs/VALIDATION.md。
+
+## 2026-12-11 Muse 接收端（2.5.0）
+
+- [READ] 基于远端与本机共同的 `1fa3a43`；较早 CLI 修复已是其祖先，未使用旧 main 覆盖。独立分支 `codex/fde-muse-receiver`，Node + SQLite 架构不变。
+- [RUN] 按实际私有 GitHub JSON 接通五条专业线，启动/每 30 分钟/手动同步、退避重试与断线补齐；完整期次及 Muse 解读独立保存，不覆盖原文、研究卡、笔记、译文和草稿，不调用模型。
+- [RUN] Windows 隔离库先入 12 月 10 日 11 条，再补齐 12 月 7–10 日 48 条、8 期，重复同步无新增。旧 schema 6 先备份并独立核验，副本迁至 7，旧 74 篇资料及全部 10 条模型回执逐字段保留，2 条 unknown 不重试。
+- [RUN] 190 项自动测试通过、0 跳过，css-what 兼容修补后审计 0 漏洞。真实 Edge 验证真实投递、桌面及窄屏、全文搜索、完整 Markdown、手动同步；五类合成浏览器与原研究库/X/公众号回归分别记录。
+- [READ] 当前真实期次只有 FDE 和知识库；Skill/MCP/FDE100 暂无期次，五线检查记录均未知。不能把清单 generated_at 当作各线今日检查完成。没有运行 Muse 采集脚本或接入会议/个人事务。
+- [READ] [接口与运维](fde-workbench/docs/MUSE_INTEGRATION.md)、[验收](fde-workbench/docs/VALIDATION.md#250-muse-接收端)。正式实例部署和最终交付提交在本机记录中补充。
+
+- [RUN] 正式 2.5.0/schema 7 已启动并经原桌面入口正常重启；功能提交 `b547516`。正式 48 条/8 期及手动同步幂等通过，原 74 篇文章、10 回执（2 unknown）、稿件及 X 资料字段不变，真实模型新增 0。最终快照共 134 篇（自主采集新增 12）。详细 Windows 证据在本机私有目录，GitHub 仅记录契约与计数。
+
 ## 2026-12-02 X 指定链接读取（2.4.0）
 
 - [READ] 沿用最新分支 `codex/fde-tencent-sources`，基线 `03c3b1c8ae952501748e1ed5eb9be9300bdf19d4`，保留腾讯信源及近期全部修复。上游固定 `nyanshiba/muse-tan@d933b691d4555c32b594f914236bef70e7cd9c0e`，仅引入 `custom.x_thread`、`x_post_fetch` 两个目录与 MIT 许可。

@@ -7,6 +7,7 @@ import { Store } from './store.mjs';
 import { Worker } from './worker.mjs';
 import { createApp } from './server.mjs';
 import { closeFetcher } from './fetch.mjs';
+import { MuseSync } from './muse.mjs';
 import { Discovery } from './discovery.mjs';
 
 export function acquireLock(dataDir) {
@@ -21,17 +22,17 @@ export function acquireLock(dataDir) {
   return ()=>{try{if(JSON.parse(readFileSync(file,'utf8')).owner===owner)unlinkSync(file);}catch{}};
 }
 export async function start(config=loadConfig()) {
-  const release=acquireLock(config.dataDir);let store,server,worker;
+  const release=acquireLock(config.dataDir);let store,server,worker,muse;
   try{
     store=new Store(config.dataDir,readSources());store.recoverInterrupted();
-    const discovery=new Discovery(store,config);
-    worker=new Worker(store,config,{discovery});server=createApp(store,worker,config,{discovery});
+    const discovery=new Discovery(store,config);muse=new MuseSync(store,config);
+    worker=new Worker(store,config,{discovery});server=createApp(store,worker,config,{discovery,muse});
     await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(config.port,config.host,resolve);});
-    worker.start();
+    worker.start();muse.start();
     console.log(`FDE 研究台已启动：${config.baseUrl}。采集${config.collectEnabled?'已开启':'关闭'}，分析${config.analysisEnabled?'已开启':'关闭'}。`);
     let stopping=false;
-    const stop=async()=>{if(stopping)return;stopping=true;await new Promise(r=>server.close(r));await worker.stop();await closeFetcher();store.close();release();};
-    return {server,store,worker,stop};
+    const stop=async()=>{if(stopping)return;stopping=true;await new Promise(r=>server.close(r));await worker.stop();await muse.stop();await closeFetcher();store.close();release();};
+    return {server,store,worker,muse,stop};
   }catch(error){server?.close();store?.close();release();throw error;}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
