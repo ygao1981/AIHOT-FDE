@@ -1,6 +1,6 @@
 'use strict';
 const museUI={request:0,timer:null};
-const museLabels={'fde-daily':'FDE','kb-watch':'知识库','skill-watch':'Skill','mcp-watch':'MCP',fde100:'FDE100'};
+const museLabels={'fde-daily':'行业动态','kb-watch':'知识库专项','skill-watch':'Skill 专项','mcp-watch':'MCP 专项',fde100:'案例原文'};
 function resetMuse(){museUI.request++;clearTimeout(museUI.timer);$('muse-results').replaceChildren();$('muse-checks').replaceChildren();$('muse-state').textContent='';$('muse-count').textContent='';$('muse-filter').reset();$('muse-export').href='/api/muse/export';$('muse-check-details').open=false;$('muse-check-summary').textContent='查看五条采集线检查状态';}
 function museBadges(rows){return [...new Set(rows.flatMap(r=>[museLabels[r.category],r.source_level]))].filter(Boolean).map(s=>badge(s,'outline'));}
 function museLink(label,url){
@@ -46,11 +46,18 @@ async function loadMuse(){
     const r=await api('/api/muse?'+params);if(!state.authenticated||request!==museUI.request)return;
     const s=r.state;$('muse-sync').disabled=!s.enabled||s.busy;
     $('muse-state').textContent=!s.enabled?'尚未配置 Muse 数据仓库。请在本机配置中启用接收。':s.busy?'正在同步 Muse 投递，已有资料可继续阅读…':s.error?`${s.error} 下次重试：${date(s.nextAt,true)}`:`最近同步：${s.lastSuccessAt?date(s.lastSuccessAt,true):'尚未成功'}；下次同步：${s.nextAt?date(s.nextAt,true):'启动后进行'}。`;
-    const labels={updated:'检查有新增',no_update:'已检查无新增',partial:'部分来源失败',failed:'检查失败',unknown:'检查状态未知'};
+    const scope=params.get('date')||'最近一次';
     const unknown=r.checks.filter(c=>c.status==='unknown').length;
-    $('muse-check-summary').textContent=unknown===5?'五条采集线：检查状态未知（展开核对）':`五条采集线检查状态 · ${unknown} 条未知（展开核对）`;
+    $('muse-check-summary').textContent=scope+' · 五条采集线检查记录'+(unknown?' · '+unknown+' 条未知':'')+'（展开核对）';
     const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Singapore',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-    $('muse-checks').replaceChildren(...r.checks.map(c=>node('div',{},node('strong',{text:c.label}),node('p',{text:labels[c.status]||labels.unknown}),node('small',{text:c.business_date?`${c.business_date}${c.business_date!==today?'（非今日检查）':''} · ${c.delivery==='pending'?'待投递':'已投递'}`:'没有可核实的分类检查记录，不能据此判断今日无更新。'}))));
+    $('muse-checks').replaceChildren(...r.checks.map(c=>{
+      if(c.status==='unknown')return node('div',{},node('strong',{text:c.label}),node('small',{text:'检查状态未知'}));
+      const day=c.business_date===today?'今日':'当日';
+      const labels={updated:`新增 ${c.new_items} 条`,no_update:day+'已检查，无新增',partial:`部分来源失败，已产出 ${c.new_items} 条`,failed:day+'检查失败'};
+      return node('div',{},node('strong',{text:c.label}),node('p',{text:labels[c.status]}),
+        node('small',{text:'业务日期 '+c.business_date}),node('br'),node('small',{text:'检查完成 '+c.checked_at.replace('T',' ')}),
+        node('br'),node('small',{text:c.delivery==='pending'?'同步待补':'已投递'}));
+    }));
     $('muse-count').textContent=`共保存 ${r.totalEditions} 期、${r.totalItems} 条；当前匹配 ${r.matchedItems} 条。${r.hasMore?'本页显示前 100 期，请按日期缩小范围。':''}`;
     $('muse-export').href='/api/muse/export?'+params;
     $('muse-results').replaceChildren(...r.editions.map(d=>node('section',{class:'muse-edition'},node('h2',{text:d.title}),node('p',{class:'form-hint',text:`Muse · ${museLabels[d.category]} · 业务日期 ${d.date} · ${d.items.length} 条`} ),node('p',{text:d.summary}),...d.items.filter(it=>it.matches).map(it=>museItem(it,d)),node('details',{class:'muse-full'},node('summary',{text:'阅读本期完整简报'}),museMarkdownNode(museEditionMarkdown(d))))));

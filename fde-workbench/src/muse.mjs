@@ -5,7 +5,7 @@ import { AppError } from './config.mjs';
 import { canonicalUrl } from './fetch.mjs';
 import { researchKey } from './research-url.mjs';
 
-export const MUSE_CATEGORIES={'fde-daily':'FDE','kb-watch':'知识库','skill-watch':'Skill','mcp-watch':'MCP',fde100:'FDE100'};
+export const MUSE_CATEGORIES={'fde-daily':'行业动态','kb-watch':'知识库专项','skill-watch':'Skill 专项','mcp-watch':'MCP 专项',fde100:'案例原文'};
 const fail=()=>{throw new AppError('invalid_muse_feed','Muse 投递格式不符合约定，本期未入库，请核对投递端。',422);};
 const validDay=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+'T00:00:00Z'))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
 const str=(s,max)=>typeof s==='string'&&s.length<=max;
@@ -29,9 +29,13 @@ export function validateMuseIndex(index){
 }
 export function validateMuseEdition(d,entry){
   if(!d||d.source!=='muse'||d.id!==entry.id||d.category!==entry.category||d.date!==entry.date||!str(d.title,1000)||!d.title.trim()||!str(d.summary??'',20000)||!Array.isArray(d.items)||d.items.length!==entry.items)fail();
-  const urls=new Set();
+  const urls=new Set(),ids=new Set();
   for(const it of d.items){
     if(!str(it.title,1000)||!it.title.trim()||!str(it.body,1000000)||!it.body.trim()||!str(it.url,4096)||!['P0','P1','P2','P3'].includes(it.source_level)||!Array.isArray(it.tags)||it.tags.length>50||!it.tags.every(t=>str(t,200)))fail();
+    if(it.id!==undefined){
+      if(!str(it.id,256)||!it.id.trim()||it.id!==it.id.trim()||ids.has(it.id))fail();
+      ids.add(it.id);
+    }
     const key=museKey(it.url);if(urls.has(key))fail();urls.add(key);
     const u=new URL(it.url);if(u.port||u.hostname==='localhost'||u.hostname.endsWith('.local')||/^\[|^\d+\.\d+\.\d+\.\d+$/.test(u.hostname))fail();
   }
@@ -42,6 +46,17 @@ export function museChecks(index){
     const c=index?.checks?.[category],known=c&&['updated','no_update','partial','failed'].includes(c.status)&&validDay(c.business_date)&&typeof c.checked_at==='string'&&Number.isFinite(Date.parse(c.checked_at))&&Number.isSafeInteger(c.new_items)&&c.new_items>=0&&['pushed','pending'].includes(c.delivery);
     return {category,label,...(known?c:{status:'unknown',checked_at:null,business_date:null,new_items:null,delivery:null})};
   });
+}
+export function saveMuseChecks(store,index){
+  for(const row of museChecks(index)){
+    if(row.status==='unknown')continue;
+    const key='muse_checks_'+row.business_date;
+    const checks=JSON.parse(store.setting(key)||'{}');
+    if(!checks[row.category]||Date.parse(checks[row.category].checked_at)<=Date.parse(row.checked_at)){
+      checks[row.category]=row;
+      store.setSetting(key,JSON.stringify(checks));
+    }
+  }
 }
 export class GitHubMuseReader {
   constructor(config){this.repo=config.museRepo;this.bin=config.museGhBin||'gh';}
@@ -75,6 +90,8 @@ export class MuseSync {
       const snapshot=await this.reader.snapshot();let imported=0,reused=0;
       // Validate the whole index before using any remote-controlled path.
       validateMuseIndex(snapshot.index);
+      saveMuseChecks(this.store,JSON.parse(this.store.setting('muse_index')||'{}'));
+      saveMuseChecks(this.store,snapshot.index);
       this.store.setSetting('muse_index',JSON.stringify(snapshot.index));
       const failures=[];
       for(const entry of snapshot.index.feeds){

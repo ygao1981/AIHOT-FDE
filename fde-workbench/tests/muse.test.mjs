@@ -102,3 +102,20 @@ test('Muse timers actually trigger a retry and a later thirty-minute sync withou
     assert.equal(c.store.db.prepare('SELECT count(*) n FROM attempts').get().n,0);
   }finally{await sync.stop();c.close();}
 });
+test('Muse stable item IDs survive URL changes and check history survives a later business day',async()=>{
+  const c=setup(),s=c.store;
+  try{
+    const d=edition();d.items[0].id='stable';
+    const next=edition('fde-daily','2026-12-11');next.items[0].id='stable';next.items[0].url='https://example.org/new';
+    let day=d;
+    const reader={snapshot:async()=>({sha:day.date,index:{...index([day]),checks:{'fde-daily':{business_date:day.date,checked_at:day.date+'T11:00:00+08:00',new_items:1,delivery:'pushed',status:'updated'}}},read:async()=>day})};
+    const sync=new MuseSync(s,c.config,{reader});
+    try{
+      await sync.sync();day=next;await sync.sync();await sync.sync();
+      assert.equal(s.museEditions().length,2);
+      assert.equal(s.db.prepare('SELECT count(*) n FROM articles').get().n,1);
+      for(const date of [d.date,next.date])assert.equal(museView(s,sync,new URLSearchParams({date})).checks[0].business_date,date);
+      assert.equal(museView(s,sync,new URLSearchParams({date:'2026-12-08'})).checks[0].status,'unknown');
+    }finally{await sync.stop();}
+  }finally{c.close();}
+});

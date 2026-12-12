@@ -1,5 +1,9 @@
 # CHECKPOINT — FDE 研究台
 
+## 2026-12-12 Muse 五线检查与条目归并
+
+今日研究新增按业务日期打开 Muse 专题的入口。五线独立显示新增数、检查时间与投递状态，支持按业务日回看。条目可选稳定 ID，未提供时继续用规范化 URL。版本 2.5.0，schema 7 无变更。离线期间未收到的历史检查记录需从上游历史快照补录，不能根据文件日期推断。验收结果见 fde-workbench/docs/VALIDATION.md。
+
 ## 2026-12-11 Muse 接收端（2.5.0）
 
 - [READ] 基于远端与本机共同的 `1fa3a43`；较早 CLI 修复已是其祖先，未使用旧 main 覆盖。独立分支 `codex/fde-muse-receiver`，Node + SQLite 架构不变。

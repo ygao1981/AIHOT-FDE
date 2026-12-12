@@ -86,7 +86,11 @@ export function createApp(store,worker,config,{importer=importArticle,discovery=
         return res.end(museMarkdown(museView(store,muse,url.searchParams)));
       }
       if(path==='/api/overview'&&method==='GET')return send(res,200,store.overview(config));
-      if(path==='/api/daily'&&method==='GET')return send(res,200,daily.read(url.searchParams.get('day'),undefined,url.searchParams.get('filter')));
+      if(path==='/api/daily'&&method==='GET'){
+        const report=daily.read(url.searchParams.get('day'),undefined,url.searchParams.get('filter'));
+        report.muse=store.db.prepare('SELECT e.category,count(*) n FROM muse_editions e JOIN muse_items m ON m.edition_id=e.id WHERE e.business_date=? GROUP BY e.category').all(report.day);
+        return send(res,200,report);
+      }
       if(path==='/api/daily/export'&&method==='GET'){
         const report=daily.markdown(url.searchParams.get('day'),url.searchParams.get('filter'));
         res.writeHead(200,{'Content-Type':'text/markdown; charset=utf-8','Content-Disposition':`attachment; filename="fde-daily-${report.day}.md"`});

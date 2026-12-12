@@ -159,11 +159,20 @@ export class Store {
     return this.transaction(()=>{
       const old=this.db.prepare('SELECT content_hash FROM muse_editions WHERE id=?').get(d.id);
       if(old){if(old.content_hash!==hash)throw new AppError('muse_conflict','同一期次内容已改变，原记录保留，请人工核对。');this.db.prepare('UPDATE muse_editions SET source_commit=? WHERE id=?').run(commit,d.id);return {added:0,reused:d.items.length};}
+      const byId=new Map();
+      if(d.items.some(it=>it.id)){
+        for(const row of this.db.prepare(`SELECT json_extract(e.snapshot_json,'$.items['||m.ordinal||'].id') item_id,m.article_id
+          FROM muse_items m JOIN muse_editions e ON e.id=m.edition_id WHERE m.article_id IS NOT NULL`).all()){
+          if(row.item_id)byId.set(row.item_id,row.article_id);
+        }
+      }
       const existing=new Map(this.db.prepare('SELECT id,url FROM articles ORDER BY analysis_json IS NULL,created_at').all().map(r=>[museKey(r.url),r.id]).reverse());
       this.db.prepare('INSERT INTO muse_editions VALUES(?,?,?,?,?,?,?)').run(d.id,d.category,d.date,hash,commit,JSON.stringify(d),nowIso());
       let added=0,reused=0;
       for(const [i,item] of d.items.entries()){
-        const key=museKey(item.url);let articleId=existing.get(key);
+        const key=museKey(item.url);const linked=byId.get(item.id),urlId=existing.get(key)??this.db.prepare('SELECT article_id FROM muse_items WHERE url_key=? AND article_id IS NOT NULL LIMIT 1').get(key)?.article_id;
+        if(linked&&urlId&&linked!==urlId)throw new AppError('muse_conflict','条目标识与已有链接冲突，原资料已保留。');
+        let articleId=linked??urlId;
         if(!articleId){
           const r=this.upsertArticle({url:museUrl(item.url),title:item.title,body:item.body,sourceId:'manual',sourceName:'Muse 专业简报',bodyKind:d.category==='fde100'?'muse_provided_fulltext':'muse_commentary',backfill:true,status:item.body.length>=180?'candidate':'needs_body'},{maxArticles});
           articleId=r.article.id;added+=r.created?1:0;reused+=r.created?0:1;existing.set(key,articleId);
